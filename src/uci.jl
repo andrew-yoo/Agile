@@ -13,7 +13,13 @@ function uci_loop()
             println("uciok")
             flush(stdout)
 
-        elif line == "isready"
+        elseif line == "isready"
             println("readyok")
             flush(stdout)
+
+        elseif startswith(line, "setoption")
+
+        elseif line == "ucinewgame"
+        end
+    end
 end
