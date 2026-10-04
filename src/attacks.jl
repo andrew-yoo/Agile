@@ -184,6 +184,7 @@ function build_pawn_attacks(color)
             end
         end
     end
+    return attacks
 end
 
 const PAWN_ATTACKS = (build_pawn_attacks(WHITE), build_pawn_attacks(BLACK))
