@@ -129,3 +129,61 @@ function bishop_attacks(square::Int, occupancy::UInt64)
 
     return BISHOP_TABLE[table_index]
 end
+
+const KNIGHT_DELTAS = ((1,2),(2,1),(2,-1),(1,-2),(-1,-2),(-2,-1),(-2,1),(-1,2))
+const KING_DELTAS = ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1))
+
+function build_leaper(deltas)
+    attacks = zeros(UInt64, 64)
+
+    for square in 0:63
+        starting_file = square & 7
+        starting_rank = square >> 3
+
+        for (file_delta, rank_delta) in deltas
+            target_file = starting_file + file_delta
+            target_rank = starting_rank + rank_delta
+
+            if (0 <= target_file < 8) && (0 <= target_rank < 8)
+                target_square = 8 * target_rank + target_file
+
+                # Add target square to attacks bitboard
+                attacks[square + 1] |= bit(target_square)
+            end
+        end
+    end
+    return attacks
+end
+
+const KNIGHT_ATTACKS = build_leaper(KNIGHT_DELTAS)
+const KING_ATTACKS   = build_leaper(KING_DELTAS)
+
+function build_pawn_attacks(color)
+    attacks = zeros(UInt64, 64)
+
+    if color == WHITE
+        rank_direction = 1
+    else
+        rank_direction = -1
+    end
+
+    for square in 0:63
+        starting_file = square & 7
+        starting_rank = square >> 3
+
+        # Pawns attack diagonally
+        for file_direction in (-1, 1)
+            target_file = starting_file + file_direction
+            target_rank = starting_rank + rank_direction
+
+            if (0 <= target_file < 8) && (0 <= target_rank < 8)
+                target_square = 8 * target_rank + target_file
+                
+                # Add the target square to the attacks bitboard
+                attacks[square + 1] |= bit(target_square)
+            end
+        end
+    end
+end
+
+const PAWN_ATTACKS = (build_pawn_attacks(WHITE), build_pawn_attacks(BLACK))
