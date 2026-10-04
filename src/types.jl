@@ -1,12 +1,43 @@
+# Colors
+const WHITE::Int8 = 1
+const BLACK::Int8 = 2
+
+# Bitboards (6+2)
+const PAWN::Int8 = 1
+const KNIGHT::Int8 = 2
+const BISHOP::Int8 = 3
+const ROOK::Int8 = 4
+const QUEEN::Int8 = 5
+const KING::Int8 = 6
+const WHITE_OCCUPANCY = 7
+const BLACK_OCCUPANCY = 8
+
+# Move flags
+module flag
+    const QUIET = 0x00
+    const PROMO_N = 0x02
+    const PROMO_B = 0x03
+    const PROMO_R = 0x04
+    const PROMO_Q = 0x05
+    const EP = 0x06
+    const CASTLE = 0x07
+end
+
+const NO_SQUARE = 0xFF
+const CASTLE_WK = 0x01
+const CASTLE_WQ = 0x02
+const CASTLE_BK = 0x04
+const CASTLE_BQ = 0x08
+
 struct Move
     from::UInt8
     to::UInt8
-    promotion::UInt8
+    flag::UInt8
     score::UInt32
 end
 
 struct Position
-    bitboards::SVector{12, UInt64}
+    bitboards::SVector{8, UInt64}
     side::UInt8
     castling::UInt8
     ep::UInt8
@@ -14,6 +45,4 @@ struct Position
     fullmove::UInt16
     mailbox::SVector{64, UInt8}
     hash::UInt64
-    white_acc::Vector{Int32}
-    black_acc::Vector{Int32}
 end

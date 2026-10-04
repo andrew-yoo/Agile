@@ -1,0 +1,6 @@
+name = "Agile"
+uuid = "07d68432-9cb5-422a-a86d-9dc159a94c3c"
+version = "0.1.0"
+
+[deps]
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
