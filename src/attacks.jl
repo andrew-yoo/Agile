@@ -61,3 +61,71 @@ function relevant_mask(square::Int, directions)::UInt64
     end
     return mask
 end
+
+function build_slider_table(directions)
+    table = UInt64[]
+
+    offsets = Vector{Int}(undef, 64)
+
+    for square in 0:63
+        # Julia uses 1-based indexing
+        offsets[square + 1] = length(table) + 1
+
+        # The occupancy squares that can affect this slider
+        mask = relevant_mask(square, directions)
+
+        number_of_occupancies = Int(1) << count_ones(mask)
+
+        # Preallocate results for every possible occupancy
+        entries = zeros(UInt64, number_of_occupancies)
+
+        occupancy_subset = zero(UInt64)
+
+        while true
+            compressed_index = Int(pext64(occupancy_subset, mask))
+
+            # Store the attacks
+            entries[compressed_index + 1] = sliding_attacks(square, occupancy_subset, directions)
+
+            # Generate the next submask
+            occupancy_subset = (occupancy_subset - mask) & mask
+
+            if occupancy_subset == 0
+                break
+            end
+        end
+        # Add per-square entries to the table
+        append!(table, entries)
+    end
+    return table, offsets
+end
+
+const ROOK_MASKS = [relevant_mask(square, ROOK_DIRECTIONS) for square in 0:63]
+const BISHOP_MASKS = [relevant_mask(square, BISHOP_DIRECTIONS) for square in 0:63]
+const ROOK_TABLE, ROOK_OFFSETS = build_slider_table(ROOK_DIRECTIONS)
+const BISHOP_TABLE, BISHOP_OFFSETS = build_slider_table(BISHOP_DIRECTIONS)
+
+function rook_attacks(square::Int, occupancy::UInt64)
+    mask = ROOK_MASKS[square + 1]
+
+    # Keep only squares relevant to the rook
+    relevant_occupancy = occupancy & mask
+
+    compressed_index = Int(pext64(relevant_occupancy, mask))
+
+    table_index = ROOK_OFFSETS[square + 1] + compressed_index
+
+    return ROOK_TABLE[table_index]
+end
+
+function bishop_attacks(square::Int, occupancy::UInt64)
+    mask = BISHOP_MASKS[square + 1]
+
+    relevant_occupancy = occupancy & mask
+
+    compressed_index = Int(pext64(relevant_occupancy, mask))
+
+    table_index = BISHOP_OFFSETS[square + 1] + compressed_index
+
+    return BISHOP_TABLE[table_index]
+end
