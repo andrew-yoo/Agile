@@ -23,11 +23,12 @@ module flag
     const CASTLE = 0x07
 end
 
-const NO_SQUARE = 0xFF
+const EMPTY = 0x00
 const CASTLE_WK = 0x01
 const CASTLE_WQ = 0x02
 const CASTLE_BK = 0x04
 const CASTLE_BQ = 0x08
+const NO_SQUARE = 0xFF
 
 struct Move
     from::UInt8
