@@ -82,7 +82,7 @@ function generate_pawn_moves!(moves::Vector{Move}, position::Position, empty::UI
         end
 
         # Normal, i.e., non-en passant, captures
-        targets = PAWN_ATTACKS[moving_color][from + 1] & opposing_pieces
+        targets = @inbounds(PAWN_ATTACKS[moving_color][from + 1]) & opposing_pieces
 
         while targets != 0
             to = trailing_zeros(targets)
@@ -98,7 +98,7 @@ function generate_pawn_moves!(moves::Vector{Move}, position::Position, empty::UI
         # En passant
         ep = Int(position.ep)
 
-        if (ep != NO_SQUARE) && ((PAWN_ATTACKS[moving_color][from + 1]) & bit(ep)) != 0
+        if (ep != NO_SQUARE) && ((@inbounds(PAWN_ATTACKS[moving_color][from + 1])) & bit(ep)) != 0
             push!(moves, Move(UInt8(from), UInt8(ep), flag.EP, 0))
         end
     end
@@ -121,7 +121,7 @@ function generate_step_moves!(moves::Vector{Move}, position::Position, attacks, 
         from = trailing_zeros(pieces)
         pieces &= pieces - UInt64(1)
 
-        targets = attacks[from + 1] & ~moving_pieces
+        targets = @inbounds(attacks[from + 1]) & ~moving_pieces
 
         while targets != 0
             to = trailing_zeros(targets)

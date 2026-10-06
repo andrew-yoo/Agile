@@ -105,29 +105,33 @@ const BISHOP_MASKS = [relevant_mask(square, BISHOP_DIRECTIONS) for square in 0:6
 const ROOK_TABLE, ROOK_OFFSETS = build_slider_table(ROOK_DIRECTIONS)
 const BISHOP_TABLE, BISHOP_OFFSETS = build_slider_table(BISHOP_DIRECTIONS)
 
-function rook_attacks(square::Int, occupancy::UInt64)
-    mask = ROOK_MASKS[square + 1]
+@inline function rook_attacks(square::Int, occupancy::UInt64)
+    @inbounds begin
+        mask = ROOK_MASKS[square + 1]
 
-    # Keep only squares relevant to the rook
-    relevant_occupancy = occupancy & mask
+        # Keep only squares relevant to the rook
+        relevant_occupancy = occupancy & mask
 
-    compressed_index = Int(pext64(relevant_occupancy, mask))
+        compressed_index = Int(pext64(relevant_occupancy, mask))
 
-    table_index = ROOK_OFFSETS[square + 1] + compressed_index
+        table_index = ROOK_OFFSETS[square + 1] + compressed_index
 
-    return ROOK_TABLE[table_index]
+        return ROOK_TABLE[table_index]
+    end
 end
 
-function bishop_attacks(square::Int, occupancy::UInt64)
-    mask = BISHOP_MASKS[square + 1]
+@inline function bishop_attacks(square::Int, occupancy::UInt64)
+    @inbounds begin
+        mask = BISHOP_MASKS[square + 1]
 
-    relevant_occupancy = occupancy & mask
+        relevant_occupancy = occupancy & mask
 
-    compressed_index = Int(pext64(relevant_occupancy, mask))
+        compressed_index = Int(pext64(relevant_occupancy, mask))
 
-    table_index = BISHOP_OFFSETS[square + 1] + compressed_index
+        table_index = BISHOP_OFFSETS[square + 1] + compressed_index
 
-    return BISHOP_TABLE[table_index]
+        return BISHOP_TABLE[table_index]
+    end
 end
 
 const KNIGHT_DELTAS = ((1,2),(2,1),(2,-1),(1,-2),(-1,-2),(-2,-1),(-2,1),(-1,2))
