@@ -9,6 +9,5 @@ include("fen.jl")
 include("board.jl")
 include("moves.jl")
 include("uci.jl")
-include("perft.jl")
 
 end
