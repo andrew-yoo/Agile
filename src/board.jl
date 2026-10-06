@@ -56,6 +56,10 @@ function king_square(position::Position, color::Int)::Int
     return trailing_zeros(king_bits)
 end
 
+function in_check(position::Position, color::Int)::Bool
+    return is_attacked(position, king_square(position, color), 3 - color)
+end
+
 function make_move(position::Position, move::Move)::Position
     bitboards = position.bitboards
     mailbox = position.mailbox
