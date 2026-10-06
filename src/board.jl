@@ -84,20 +84,7 @@ function make_move(position::Position, move::Move)::Position
     moving_piece = Int(mailbox[from_square + 1])
     captured_piece = Int(mailbox[to_square + 1])
 
-    # 1. Move the piece
-    updated_piece_bitboard = (bitboards[moving_piece] & ~from_bit) | to_bit
-
-    bitboards = setindex(bitboards, updated_piece_bitboard, moving_piece)
-
-    updated_occupancy = (bitboards[moving_occupancy_index] & ~from_bit) | to_bit
-    
-    bitboards = setindex(bitboards, updated_occupancy, moving_occupancy_index)
-
-    mailbox = setindex(mailbox, UInt8(moving_piece), to_square + 1)
-
-    mailbox = setindex(mailbox, EMPTY, from_square + 1)
-
-    # 2. Handle captures
+    # 1. Handle captures
     if move.flag == flag.EP
         if moving_color == WHITE
             captured_pawn_square = to_square - 8
@@ -130,6 +117,19 @@ function make_move(position::Position, move::Move)::Position
 
         bitboards = setindex(bitboards, updated_opposing_occupancy, opposing_occupancy_index)
     end
+
+    # 2. Move the piece
+    updated_piece_bitboard = (bitboards[moving_piece] & ~from_bit) | to_bit
+
+    bitboards = setindex(bitboards, updated_piece_bitboard, moving_piece)
+
+    updated_occupancy = (bitboards[moving_occupancy_index] & ~from_bit) | to_bit
+    
+    bitboards = setindex(bitboards, updated_occupancy, moving_occupancy_index)
+
+    mailbox = setindex(mailbox, UInt8(moving_piece), to_square + 1)
+
+    mailbox = setindex(mailbox, EMPTY, from_square + 1)
 
     # 3. Handle promotions
     is_promotion = (flag.PROMO_N <= move.flag <= flag.PROMO_Q)
