@@ -8,6 +8,8 @@ include("attacks.jl")
 include("fen.jl")
 include("board.jl")
 include("moves.jl")
+include("eval.jl")
+include("search.jl")
 include("uci.jl")
 
 end
