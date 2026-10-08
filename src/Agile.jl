@@ -13,7 +13,7 @@ include("search.jl")
 include("moveio.jl")
 include("uci.jl")
 
-function main()::Int32
+function julia_main()::Int32
     uci_loop()
     return 0
 end

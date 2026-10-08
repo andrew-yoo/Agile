@@ -1,3 +1,3 @@
 using Agile
 
-exit(Agile.main())
+exit(Agile.julia_main())
