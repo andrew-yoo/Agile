@@ -1,7 +1,7 @@
 const ENGINE_STRING = "Agile"
 const VERSION_STRING = "0.1.0"
 const AUTHOR_STRING = "Andrew Yoo"
-const DEFAULT_DEPTH = 5
+const DEFAULT_DEPTH = 4
 
 function parse_position(tokens)
     len = length(tokens)
