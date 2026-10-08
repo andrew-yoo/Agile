@@ -1,6 +1,6 @@
 const MATE = 100000
 
-function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}})::Int
+function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int)::Int
     # Check 50-move
     if position.halfmove >= 100
         return 0
@@ -29,10 +29,18 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         legal += 1
 
-        score = - negamax!(child, depth - 1, ply + 1, buffers)
+        score = - negamax!(child, depth - 1, ply + 1, buffers, - beta, - alpha)
 
         if score > best_score
             best_score = score
+        end
+
+        if best_score > alpha
+            alpha = best_score
+        end
+
+        if alpha >= beta
+            break
         end
     end
 
@@ -61,6 +69,8 @@ function search(position::Position, depth::Int)
     best_move = nothing
 
     best_score = - (MATE + 1)
+    alpha = - (MATE + 1)
+    beta = MATE + 1
 
     legal = 0
 
@@ -73,11 +83,15 @@ function search(position::Position, depth::Int)
 
         legal += 1
 
-        score = - negamax!(child, depth - 1, 1, buffers)
+        score = - negamax!(child, depth - 1, 1, buffers, - beta, - alpha)
 
         if score > best_score
             best_score = score
             best_move = move
+        end
+
+        if best_score > alpha
+            alpha = best_score
         end
     end
 
