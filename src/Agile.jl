@@ -10,6 +10,7 @@ include("board.jl")
 include("moves.jl")
 include("eval.jl")
 include("search.jl")
+include("moveio.jl")
 include("uci.jl")
 
 end

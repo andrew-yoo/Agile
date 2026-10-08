@@ -5,21 +5,39 @@ const AUTHOR_STRING = "Andrew Yoo"
 function uci_loop()
     while !eof(stdin)
         line = strip(readline(stdin))
-        isempty(line) && continue
+        
+        if isempty(line)
+            continue
+        end
 
-        if line == "uci"
+        tokens = split(line)
+        cmd = tokens[1]
+
+        if cmd == "uci"
             println("id name $ENGINE_STRING $VERSION_STRING")
             println("id author $AUTHOR_STRING")
             println("uciok")
             flush(stdout)
 
-        elseif line == "isready"
+        elseif cmd == "isready"
             println("readyok")
             flush(stdout)
 
-        elseif startswith(line, "setoption")
+        elseif cmd == "setoption"
 
-        elseif line == "ucinewgame"
+        elseif cmd == "ucinewgame"
+            position = parse_fen(STARTPOS)
+        
+        elseif cmd == "position"
+            position = parse_position(tokens)
+
+        elseif cmd == "go"
+            handle_go(position, tokens)
+
+        elseif cmd == "stop"
+
+        elseif cmd == "quit"
+            break
         end
     end
 end

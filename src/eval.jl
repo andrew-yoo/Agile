@@ -23,4 +23,5 @@ function evaluate(position::Position)::Int
         return score
     else
         return - score
+    end
 end
