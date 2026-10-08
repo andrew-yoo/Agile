@@ -41,24 +41,24 @@ function move_to_uci(move::Move)
     return from_square * to_square * promotion_suffix
 end
 
-function parse_uci_move(position::Position, string::AbstractString)
-    len = length(string)
+function parse_uci_move(position::Position, s::AbstractString)
+    len = length(s)
 
     if (len != 4) && (len != 5)
         return nothing
     end
 
-    from_file = string[1] - 'a'
-    from_rank = string[2] - '1'
-    to_file = string[3] - 'a'
-    to_rank = string[4] - '1'
+    from_file = s[1] - 'a'
+    from_rank = s[2] - '1'
+    to_file = s[3] - 'a'
+    to_rank = s[4] - '1'
 
     from_square = from_rank * 8 + from_file
     to_square   = to_rank * 8 + to_file
 
     promotion_flag = 0x00
     if len == 5
-        promotion_flag = promo_flag(string[5])
+        promotion_flag = promo_flag(s[5])
     end
 
     moving_side = Int(position.side)

@@ -24,6 +24,25 @@ function generate_moves(position::Position)::Vector{Move}
     return moves
 end
 
+function generate_moves!(moves::Vector{Move}, position::Position)::Vector{Move}
+    empty!(moves)
+
+    occupied = position.bitboards[WHITE_OCCUPANCY] | position.bitboards[BLACK_OCCUPANCY]
+
+    empty_squares = ~occupied
+
+    generate_pawn_moves!(moves, position, empty_squares)
+    generate_step_moves!(moves, position, KNIGHT_ATTACKS, KNIGHT)
+    generate_step_moves!(moves, position, KING_ATTACKS, KING)
+    generate_slider_moves!(moves, position, rook_attacks, ROOK)
+    generate_slider_moves!(moves, position, bishop_attacks, BISHOP)
+    generate_slider_moves!(moves, position, rook_attacks, QUEEN)
+    generate_slider_moves!(moves, position, bishop_attacks, QUEEN)
+    generate_castling_moves!(moves, position)
+
+    return moves
+end
+
 function add_promotions!(moves::Vector{Move}, from::Int, to::Int)
     for flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R, flag.PROMO_Q)
         push!(moves, Move(UInt8(from), UInt8(to), flag, 0))
