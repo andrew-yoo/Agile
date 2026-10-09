@@ -1,7 +1,7 @@
 const ENGINE_STRING = "Agile"
 const VERSION_STRING = "0.1.0"
 const AUTHOR_STRING = "Andrew Yoo"
-const DEFAULT_DEPTH = 4
+const MOVE_OVERHEAD_MS = 100
 
 function parse_position(tokens)
     len = length(tokens)
@@ -52,19 +52,57 @@ function parse_depth(tokens)::Int
             return parse(Int, tokens[i + 1])
         end
     end
-    return DEFAULT_DEPTH
+    # Effectively unbounded depth
+    return 128
+end
+
+function parse_int_options(tokens, name, default=0)
+    for i in 1:length(tokens) - 1
+        if tokens[i] == name
+            return parse(Int, tokens[i + 1])
+        end
+    end
+
+    return default
+end
+
+function compute_budget(position::Position, tokens)::Tuple{Int, Int}
+    max_depth = parse_depth(tokens)
+
+    movetime = parse_int_options(tokens, "movetime")
+
+    if movetime > 0
+        return max(movetime - MOVE_OVERHEAD_MS, 1), max_depth
+    end
+
+    wtime = parse_int_options(tokens, "wtime")
+    btime = parse_int_options(tokens, "btime")
+    winc  = parse_int_options(tokens, "winc")
+    binc  = parse_int_options(tokens, "binc")
+
+    if position.side == WHITE
+        remaining = wtime
+        inc = winc
+    else
+        remaining = btime
+        inc = binc
+    end
+
+    if remaining > 0
+        available =  max(remaining - MOVE_OVERHEAD_MS, 0)
+        budget = clamp((available ÷ 20) + (inc ÷ 2), 1, available)
+
+        return budget, max_depth
+    end
+
+    return 0, max_depth
 end
 
 function handle_go(position::Position, tokens)
-    depth = parse_depth(tokens)
-    t0 = time_ns()
-    best_move, best_score = search(position, depth)
-    elapsed_time_ms = (time_ns() - t0) ÷ 1_000_000
+    budget, depth = compute_budget(position, tokens)
+    best_move, best_score = search_iterative(position, depth, budget)
 
-    println("info depth $depth score $(score_string(best_score)) time $elapsed_time_ms")
-    flush(stdout)
-
-    if ~isnothing(best_move)
+    if !isnothing(best_move)
         best_move_uci = move_to_uci(best_move)
     else
         best_move_uci = "0000"
