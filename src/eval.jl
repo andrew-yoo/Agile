@@ -154,7 +154,7 @@ function evaluate(position::Position)::Int
             occupancy = BLACK_OCCUPANCY
         end
 
-        for piece in 1:6
+        @inbounds for piece in 1:6
             pieces = Ref(bitboards[piece] & bitboards[occupancy])
             while pieces[] != 0
                 square = pop_lsb!(pieces)
