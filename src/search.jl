@@ -1,9 +1,89 @@
 const MATE = 100000
 
+# Constants from Aspen
+const MAX_HISTORY_SCORE   = 16384
+const HASH_MOVE_SCORE     = 320000
+const QUEEN_PROMOTION     = 170000
+const QUEEN_PROMO_CAPTURE = 180000
+const GOOD_CAPTURES_BASE  = MAX_HISTORY_SCORE * 4
+const KILLER_MOVE_SCORE_0 = MAX_HISTORY_SCORE * 3 + 2
+const KILLER_MOVE_SCORE_1 = MAX_HISTORY_SCORE * 3 + 1
+const BAD_CAPTURES_BASE   = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
+const UNDER_PROMOTIONS    = -100000
+const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
+
 mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
     stopped::Bool
+end
+
+function move_order_score(position:: Position, move::Move)::Int32
+    move_flag = move.flag
+
+    if move_flag == flag.EP
+        victim = Int(PAWN)
+    else
+        victim = Int(position.mailbox[move.to + 1])
+    end
+
+    if move_flag == flag.PROMO_Q
+        if victim == EMPTY
+            return QUEEN_PROMOTION
+        else
+            return QUEEN_PROMO_CAPTURE
+        end
+
+    elseif move_flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R)
+        return UNDER_PROMOTIONS
+
+    elseif victim != EMPTY
+        attacker = Int(position.mailbox[move.from + 1])
+        return GOOD_CAPTURES_BASE + AVERAGE_PIECE_SCORE[victim] - AVERAGE_PIECE_SCORE[attacker]
+    end
+
+    return 0
+end
+
+function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing)
+    # Assign every move a move-ordering score
+    for index in eachindex(moves)
+        move = moves[index]
+        score = move_order_score(position, move)
+
+        moves[index] = Move(move.from, move.to, move.flag, score)
+    end
+
+    # Hash moves have priority
+    if !isnothing(first_move)
+        hash_move_index = findfirst(moves) do move
+            same_from_square = move.from == first_move.from
+            same_to_square = move.to == first_move.to
+            same_flag = move.flag == first_move.flag
+
+            same_from_square && same_to_square && same_flag
+        end
+
+        if !isnothing(hash_move_index)
+            hash_move = moves[hash_move_index]
+
+            moves[hash_move_index] = Move(hash_move.from, hash_move.to, hash_move.flag, HASH_MOVE_SCORE)
+        end
+    end
+end
+
+@inline function select_best!(moves::Vector{Move}, i::Int)::Move
+    best = i
+
+    for j in (i+1):lastindex(moves)
+        if moves[j].score > moves[best].score
+            best = j
+        end
+    end
+
+    moves[i], moves[best] = moves[best], moves[i]
+
+    return moves[i]
 end
 
 function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext)::Int
@@ -31,12 +111,15 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     moves = buffers[ply + 1]
 
     generate_moves!(moves, position)
+    score_moves!(moves, position)
 
     best_score = - (MATE + 1)
 
     legal = 0
 
-    for move in moves
+    for i in eachindex(moves)
+        move = select_best!(moves, i)
+
         child = make_move(position, move)
         
         if in_check(child, moving_color)
@@ -46,6 +129,10 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         legal += 1
 
         score = - negamax!(child, depth - 1, ply + 1, buffers, - beta, - alpha, context)
+
+        if context.stopped
+            return 0
+        end
 
         if score > best_score
             best_score = score
@@ -86,13 +173,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     
     generate_moves!(moves, position)
 
-    if !isnothing(first_move)
-        preferred_index = findfirst(==(first_move), moves)
-        if !isnothing(preferred_index) && (preferred_index != firstindex(moves))
-            moves[preferred_index], moves[begin] =
-                moves[begin], moves[preferred_index]
-        end
-    end
+    score_moves!(moves, position, first_move)
 
     search_bound = MATE + 1
     best_move = nothing
@@ -101,7 +182,9 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     beta = search_bound
     legal = 0
 
-    for move in moves
+    for i in eachindex(moves)
+        move = select_best!(moves, i)
+
         child = make_move(position, move)
         
         if in_check(child, moving_color)
