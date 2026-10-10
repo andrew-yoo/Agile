@@ -19,22 +19,22 @@ mutable struct SearchContext
 end
 
 function move_order_score(position:: Position, move::Move)::Int32
-    flag = move.flag
+    move_flag = move.flag
 
-    if flag == flag.EP
+    if move_flag == flag.EP
         victim = Int(PAWN)
     else
         victim = Int(position.mailbox[move.to + 1])
     end
 
-    if flag == flag.PROMO_Q
+    if move_flag == flag.PROMO_Q
         if victim == EMPTY
             return QUEEN_PROMOTION
         else
             return QUEEN_PROMO_CAPTURE
         end
 
-    elseif flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R)
+    elseif move_flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R)
         return UNDER_PROMOTIONS
 
     elseif victim != EMPTY
