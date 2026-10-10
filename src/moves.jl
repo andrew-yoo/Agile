@@ -228,11 +228,9 @@ function generate_pawn_captures!(moves::Vector{Move}, position::Position)
 
     if moving_color == WHITE
         forward = 8
-        starting_rank = 1
         promotion_rank = 7
     else
         forward = -8
-        starting_rank = 6
         promotion_rank = 0
     end
 
