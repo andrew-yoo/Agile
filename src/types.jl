@@ -34,7 +34,7 @@ struct Move
     from::UInt8
     to::UInt8
     flag::UInt8
-    score::UInt32
+    score::Int32
 end
 
 struct Position
