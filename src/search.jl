@@ -72,6 +72,20 @@ function score_moves!(moves::Vector{Move}, position::Position, first_move=nothin
     end
 end
 
+@inline function select_best!(moves::Vector{Move}, i::Int)::Move
+    best = i
+
+    for j in (i+1):lastindex(moves)
+        if moves[j].score > moves[best].score
+            best = j
+        end
+    end
+
+    moves[i], moves[best] = moves[best], moves[i]
+
+    return moves[i]
+end
+
 function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext)::Int
     context.nodes += 1
 
@@ -104,17 +118,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     legal = 0
 
     for i in eachindex(moves)
-        best = i
-
-        for j in (i+1):lastindex(moves)
-            if moves[j].score > moves[best].score
-                best = j
-            end
-        end
-
-        moves[i], moves[best] = moves[best], moves[i]
-
-        move = moves[i]
+        move = select_best!(moves, i)
 
         child = make_move(position, move)
         
@@ -179,17 +183,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     legal = 0
 
     for i in eachindex(moves)
-        best = i
-
-        for j in (i+1):lastindex(moves)
-            if moves[j].score > moves[best].score
-                best = j
-            end
-        end
-
-        moves[i], moves[best] = moves[best], moves[i]
-
-        move = moves[i]
+        move = select_best!(moves, i)
 
         child = make_move(position, move)
         
