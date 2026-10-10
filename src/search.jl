@@ -12,6 +12,9 @@ const BAD_CAPTURES_BASE   = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
 const UNDER_PROMOTIONS    = -100000
 const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
 
+const MAX_PLY = 64
+
+
 mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
@@ -103,7 +106,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     end
 
     if depth <= 0
-        return evaluate(position)
+        return quiescence!(position, ply, buffers, alpha, beta, context)
     end
 
     moving_color = Int(position.side)
@@ -165,7 +168,7 @@ function search(position::Position, depth::Int, first_move=nothing)
 end
 
 function search(position::Position, depth::Int, first_move, context::SearchContext)
-    buffers = [Move[] for _ in 0:depth]
+    buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
     
     moving_color = Int(position.side)
     
@@ -268,4 +271,84 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int)
         end
     end
     return best_move, best_score
+end
+
+function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext)::Int
+    context.nodes += 1
+
+    # Check the deadline periodically
+    if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
+        context.stopped  = true
+    end
+
+    if context.stopped
+        return 0
+    end
+
+    # 50 move
+    if position.halfmove >= 100
+        return 0
+    end
+
+    if ply >= MAX_PLY
+        return evaluate(position)
+    end
+
+    moving_color = Int(position.side)
+    in_check_now = in_check(position, moving_color)
+    moves = buffers[ply + 1]
+
+    if in_check_now
+        # No stand pat, search every evasion
+        generate_moves!(moves, position)
+        best_score = - (MATE + 1)
+    else
+        # Static eval is stand pat, search only tactical moves
+        stand_pat = evaluate(position)
+        
+        if stand_pat >= beta
+            return stand_pat
+        end
+
+        if stand_pat > alpha
+            alpha = stand_pat
+        end
+
+        best_score = stand_pat
+        generate_captures!(moves, position)
+    end
+
+    score_moves!(moves, position)
+
+    legal = 0
+
+    for i in eachindex(moves)
+        move = select_best!(moves, i)
+        
+        child = make_move(position, move)
+
+        if in_check(child, moving_color)
+            continue
+        end
+
+        legal += 1
+
+        score = -quiescence!(child, ply + 1, buffers, -beta, -alpha, context)
+
+        if context.stopped
+            return 0
+        end
+
+        best_score = max(best_score, score)
+        alpha = max(alpha, best_score)
+        if alpha >= beta
+            break
+        end
+    end
+
+    if in_check_now && (legal == 0)
+        return - MATE + ply
+    end
+
+    return best_score
 end

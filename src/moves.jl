@@ -205,3 +205,139 @@ function generate_castling_moves!(moves::Vector{Move}, position::Position)
         end
     end
 end
+
+function generate_pawn_captures!(moves::Vector{Move}, position::Position)
+    bitboards = position.bitboards
+
+    occupied = bitboards[WHITE_OCCUPANCY] | bitboards[BLACK_OCCUPANCY]
+    empty = ~occupied
+
+    moving_color = Int(position.side)
+
+    if moving_color == WHITE
+        moving_occupancy_index = WHITE_OCCUPANCY
+        opposing_occupancy_index = BLACK_OCCUPANCY
+    else
+        moving_occupancy_index = BLACK_OCCUPANCY
+        opposing_occupancy_index = WHITE_OCCUPANCY
+    end
+
+    moving_pawns = bitboards[PAWN] & bitboards[moving_occupancy_index]
+
+    opposing_pieces = bitboards[opposing_occupancy_index]
+
+    if moving_color == WHITE
+        forward = 8
+        promotion_rank = 7
+    else
+        forward = -8
+        promotion_rank = 0
+    end
+
+    while moving_pawns != 0
+        from = trailing_zeros(moving_pawns)
+        moving_pawns &= moving_pawns - UInt64(1)
+
+        to = from + forward
+
+        if ((to >> 3) == promotion_rank) && (empty & bit(to)) != 0
+            add_promotions!(moves, from, to)
+        end
+
+        # Normal, i.e., non-en passant, captures
+        targets = @inbounds(PAWN_ATTACKS[moving_color][from + 1]) & opposing_pieces
+
+        while targets != 0
+            to = trailing_zeros(targets)
+            targets &= targets - UInt64(1)
+
+            if (to >> 3) == promotion_rank
+                add_promotions!(moves, from, to)
+            else
+                push!(moves, Move(UInt8(from), UInt8(to), flag.QUIET, 0))
+            end
+        end
+
+        # En passant
+        ep = Int(position.ep)
+
+        if (ep != NO_SQUARE) && ((@inbounds(PAWN_ATTACKS[moving_color][from + 1])) & bit(ep)) != 0
+            push!(moves, Move(UInt8(from), UInt8(ep), flag.EP, 0))
+        end
+    end
+end
+
+function generate_step_captures!(moves::Vector{Move}, position::Position, attacks, piece)
+    bitboards = position.bitboards
+
+    moving_color = Int(position.side)
+
+    if moving_color == WHITE
+        moving_pieces = bitboards[WHITE_OCCUPANCY]
+        opposing_pieces = bitboards[BLACK_OCCUPANCY]
+    else
+        moving_pieces = bitboards[BLACK_OCCUPANCY]
+        opposing_pieces = bitboards[WHITE_OCCUPANCY]
+    end
+
+    pieces = bitboards[piece] & moving_pieces
+
+    while pieces != 0
+        from = trailing_zeros(pieces)
+        pieces &= pieces - UInt64(1)
+
+        targets = @inbounds(attacks[from + 1]) & opposing_pieces
+
+        while targets != 0
+            to = trailing_zeros(targets)
+            targets &= targets - UInt64(1)
+
+            push!(moves, Move(UInt8(from), UInt8(to), flag.QUIET, 0))
+        end
+    end
+end
+
+function generate_slider_captures!(moves::Vector{Move}, position::Position, attacks, piece)
+    bitboards = position.bitboards
+
+    moving_color = Int(position.side)
+
+    if moving_color == WHITE
+        moving_pieces = bitboards[WHITE_OCCUPANCY]
+        opposing_pieces = bitboards[BLACK_OCCUPANCY]
+    else
+        moving_pieces = bitboards[BLACK_OCCUPANCY]
+        opposing_pieces = bitboards[WHITE_OCCUPANCY]
+    end
+
+    occupied = bitboards[WHITE_OCCUPANCY] | bitboards[BLACK_OCCUPANCY]
+
+    pieces = bitboards[piece] & moving_pieces
+
+    while pieces != 0
+        from = trailing_zeros(pieces)
+        pieces &= pieces - UInt64(1)
+
+        targets = attacks(from, occupied) & opposing_pieces
+
+        while targets != 0
+            to = trailing_zeros(targets)
+            targets &= targets - UInt64(1)
+
+            push!(moves, Move(UInt8(from), UInt8(to), flag.QUIET, 0))
+        end
+    end
+end
+
+function generate_captures!(moves::Vector{Move}, position::Position)
+    empty!(moves)
+
+    generate_pawn_captures!(moves, position)
+    generate_step_captures!(moves, position, KNIGHT_ATTACKS, KNIGHT)
+    generate_step_captures!(moves, position, KING_ATTACKS, KING)
+    generate_slider_captures!(moves, position, rook_attacks, ROOK)
+    generate_slider_captures!(moves, position, bishop_attacks, BISHOP)
+    generate_slider_captures!(moves, position, rook_attacks, QUEEN)
+    generate_slider_captures!(moves, position, bishop_attacks, QUEEN)
+    return moves
+end
