@@ -239,7 +239,7 @@ function make_move(position::Position, move::Move)::Position
     end
 
     # 8. Update hash
-    # Does nohting for now
+    # Does nothing for now
     new_hash = position.hash
 
     return Position(
