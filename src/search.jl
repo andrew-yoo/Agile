@@ -137,6 +137,10 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         if best_score > alpha
             alpha = best_score
         end
+
+        if alpha >= beta
+            break
+        end
     end
 
     if legal == 0
