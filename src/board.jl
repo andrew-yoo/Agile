@@ -239,8 +239,47 @@ function make_move(position::Position, move::Move)::Position
     end
 
     # 8. Update hash
-    # Does nothing for now
     new_hash = position.hash
+    new_hash ⊻= ZOBRIST_SIDE
+
+    for (right, key_index) in ((CASTLE_WK, 1),(CASTLE_WQ, 2),(CASTLE_BK, 3),(CASTLE_BQ, 4))
+        if Int(position.castling & right) != 0
+            new_hash ⊻= ZOBRIST_CASTLE[key_index]
+        end
+
+        if Int(castling_rights & right) != 0
+            new_hash ⊻= ZOBRIST_CASTLE[key_index]
+        end
+    end
+
+    if position.ep != NO_SQUARE
+        new_hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
+    end
+
+    if en_passant_square != NO_SQUARE
+        new_hash ⊻= ZOBRIST_EP_FILE[(Int(en_passant_square) & 7) + 1]
+    end
+
+    new_hash ⊻= ZOBRIST_PIECES[moving_color, moving_piece, from_square + 1]
+    new_hash ⊻= ZOBRIST_PIECES[moving_color, moving_piece, to_square + 1]
+
+    if move.flag == flag.EP
+        new_hash ⊻= ZOBRIST_PIECES[opposing_color, PAWN, captured_pawn_square + 1]
+
+    elseif captured_piece != EMPTY
+        new_hash ⊻= ZOBRIST_PIECES[opposing_color, captured_piece, to_square + 1]
+    end
+
+    if is_promotion
+        new_hash ⊻= ZOBRIST_PIECES[moving_color, PAWN, to_square + 1]
+        new_hash ⊻= ZOBRIST_PIECES[moving_color, promoted_piece, to_square + 1]
+    end
+
+    if move.flag == flag.CASTLE
+        new_hash ⊻= ZOBRIST_PIECES[moving_color, ROOK, rook_from_square + 1]
+        new_hash ⊻= ZOBRIST_PIECES[moving_color, ROOK, rook_to_square + 1]
+    end
+
 
     return Position(
         bitboards, 
