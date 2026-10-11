@@ -143,7 +143,7 @@ function uci_loop()
         if cmd == "uci"
             println("id name $ENGINE_STRING $VERSION_STRING")
             println("id author $AUTHOR_STRING")
-            println("option name Hash type spin default $HASH_STRINGS[1] min $HASH_STRINGS[2] max $HASH_STRINGS[3]")
+            println("option name Hash type spin default $(HASH_STRINGS[1]) min $(HASH_STRINGS[2]) max $(HASH_STRINGS[3])")
             println("uciok")
             flush(stdout)
 
