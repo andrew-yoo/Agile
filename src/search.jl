@@ -1,4 +1,4 @@
-const MATE = 100000
+const MATE = 32000
 
 # Constants from Aspen
 const MAX_HISTORY_SCORE   = 16384
@@ -89,7 +89,7 @@ end
     return moves[i]
 end
 
-function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext)::Int
+function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext, pv::Bool)::Int
     context.nodes += 1
 
     if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
@@ -109,14 +109,28 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         return quiescence!(position, ply, buffers, alpha, beta, context)
     end
 
+    alpha_original = alpha
+    tt_move = nothing
+    info = tt_probe(position.hash, ply)
+
+    if !isnothing(info)
+        tt_move = info[1]
+        if info[4] >= depth
+            if (info[5] == TT_BOUND_EXACT) || ((info[5] == TT_BOUND_LOWER) && (info[2] >= beta)) || ((info[5] == TT_BOUND_UPPER) && (info[2] <= alpha))
+                return info[2]
+            end
+        end
+    end
+
     moving_color = Int(position.side)
 
     moves = buffers[ply + 1]
 
     generate_moves!(moves, position)
-    score_moves!(moves, position)
+    score_moves!(moves, position, tt_move)
 
     best_score = - (MATE + 1)
+    best_move = nothing
 
     legal = 0
 
@@ -131,7 +145,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         legal += 1
 
-        score = - negamax!(child, depth - 1, ply + 1, buffers, - beta, - alpha, context)
+        score = - negamax!(child, depth - 1, ply + 1, buffers, - beta, - alpha, context, pv && (i == firstindex(moves)))
 
         if context.stopped
             return 0
@@ -139,6 +153,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         if score > best_score
             best_score = score
+            best_move = move
         end
 
         if best_score > alpha
@@ -160,6 +175,16 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         end
     end
 
+    if best_score <= alpha_original
+        bound = TT_BOUND_UPPER
+    elseif best_score >= beta
+        bound = TT_BOUND_LOWER
+    else
+        bound = TT_BOUND_EXACT
+    end
+
+    tt_store!(position.hash, best_move, best_score, 0, depth, bound, ply, pv)
+
     return best_score
 end
 
@@ -175,8 +200,16 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     moves = buffers[1]
     
     generate_moves!(moves, position)
+    
+    info = tt_probe(position.hash, 0)
 
-    score_moves!(moves, position, first_move)
+    if isnothing(info)
+        tt_move = first_move
+    else
+        tt_move = info[1]
+    end
+
+    score_moves!(moves, position, tt_move)
 
     search_bound = MATE + 1
     best_move = nothing
@@ -196,7 +229,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         legal += 1
 
-        score = - negamax!(child, depth - 1, 1, buffers, - beta, - alpha, context)
+        score = - negamax!(child, depth - 1, 1, buffers, - beta, - alpha, context, true)
 
         if context.stopped
             return best_move, best_score
@@ -212,6 +245,10 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
         end
     end
 
+    if !context.stopped && !isnothing(best_move)
+        tt_store!(position.hash, best_move, best_score, 0, depth, TT_BOUND_EXACT, 0, true)
+    end
+
     if legal == 0
         if in_check(position, moving_color)
             return nothing, - MATE
@@ -224,6 +261,8 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search_iterative(position::Position, max_depth::Int, budget_ms::Int)
+    tt_new_generation!()
+
     if budget_ms > 0
         deadline = time_ns() + UInt64(budget_ms) * 1_000_000
     else
