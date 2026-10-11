@@ -13,6 +13,7 @@ struct TTEntry
     depth::UInt8
     flags::UInt8
 end
+@assert sizeof(TTEntry) == 16
 
 const TTEntry_empty = TTEntry(0, TT_NO_MOVE, 0, 0, 0, 0)
 
@@ -59,7 +60,13 @@ function tt_probe(key::UInt64, ply::Int)
         score += ply
     end
 
-    return (unpack_move(entry.move), score, Int(entry.static_eval),
+    if entry.move == TT_NO_MOVE
+        move = nothing
+    else
+        move = unpack_move(entry.move)
+    end
+
+    return (move, score, Int(entry.static_eval),
             Int(entry.depth), tt_bound(entry.flags), tt_is_pv(entry.flags))
 end
 

@@ -115,7 +115,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
     if !isnothing(info)
         tt_move = info[1]
-        if info[4] >= depth
+        if !pv && (info[4] >= depth)
             if (info[5] == TT_BOUND_EXACT) || ((info[5] == TT_BOUND_LOWER) && (info[2] >= beta)) || ((info[5] == TT_BOUND_UPPER) && (info[2] <= alpha))
                 return info[2]
             end
@@ -200,7 +200,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     moves = buffers[1]
     
     generate_moves!(moves, position)
-    
+
     info = tt_probe(position.hash, 0)
 
     if isnothing(info)
@@ -261,8 +261,6 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search_iterative(position::Position, max_depth::Int, budget_ms::Int)
-    tt_new_generation!()
-
     if budget_ms > 0
         deadline = time_ns() + UInt64(budget_ms) * 1_000_000
     else
@@ -273,6 +271,8 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int)
     best_move = nothing
     best_score = 0
     first = nothing
+
+    tt_new_generation!()
 
     for depth in 1:max_depth
         t0 = time_ns()
