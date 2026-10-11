@@ -4,11 +4,13 @@ using StaticArrays
 
 include("types.jl")
 include("bitboards.jl")
+include("zobrist.jl")
 include("attacks.jl")
 include("fen.jl")
 include("board.jl")
 include("moves.jl")
 include("eval.jl")
+include("tt.jl")
 include("search.jl")
 include("moveio.jl")
 include("uci.jl")

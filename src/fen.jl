@@ -20,7 +20,7 @@ end
 
 function parse_fen(fen::String)::Position
     parts = split(fen)
-    bbs = zeros(UInt64, 8)
+    bitboards = zeros(UInt64, 8)
    
     mailbox = zeros(UInt8, 64)
 
@@ -46,12 +46,12 @@ function parse_fen(fen::String)::Position
             square = 8 * rank + file
 
             # Add square to the piece bitboard
-            bbs[piece] |= bit(square)
+            bitboards[piece] |= bit(square)
 
             if color == WHITE
-                bbs[WHITE_OCCUPANCY] |= bit(square)
+                bitboards[WHITE_OCCUPANCY] |= bit(square)
             else
-                bbs[BLACK_OCCUPANCY] |= bit(square)
+                bitboards[BLACK_OCCUPANCY] |= bit(square)
             end
 
             mailbox[square + 1] = piece
@@ -94,8 +94,8 @@ function parse_fen(fen::String)::Position
     halfmove_clock = UInt16(parse(Int, parts[5]))
     fullmove_number = UInt16(parse(Int, parts[6]))
 
-    return Position(
-        SVector{8, UInt64}(bbs),
+    p = Position(
+        SVector{8, UInt64}(bitboards),
         UInt8(side),
         castling,
         ep,
@@ -103,5 +103,16 @@ function parse_fen(fen::String)::Position
         fullmove_number,
         SVector{64, UInt8}(mailbox),
         UInt64(0),
+        )
+
+    return Position(
+        p.bitboards,
+        p.side,
+        p.castling,
+        p.ep,
+        p.halfmove,
+        p.fullmove,
+        p.mailbox,
+        compute_hash(p),
     )
 end

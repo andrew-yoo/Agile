@@ -1,6 +1,7 @@
 const ENGINE_STRING = "Agile"
 const VERSION_STRING = "0.1.0"
 const AUTHOR_STRING = "Andrew Yoo"
+const HASH_STRINGS = ["1", "1", "1048576"]
 const MOVE_OVERHEAD_MS = 100
 
 function parse_position(tokens)
@@ -142,6 +143,7 @@ function uci_loop()
         if cmd == "uci"
             println("id name $ENGINE_STRING $VERSION_STRING")
             println("id author $AUTHOR_STRING")
+            println("option name Hash type spin default $(HASH_STRINGS[1]) min $(HASH_STRINGS[2]) max $(HASH_STRINGS[3])")
             println("uciok")
             flush(stdout)
 
@@ -150,9 +152,20 @@ function uci_loop()
             flush(stdout)
 
         elseif cmd == "setoption"
+            name_index = findfirst(==("name"), tokens)
+            value_index = findfirst(==("value"), tokens)
 
+            if !isnothing(name_index) && !isnothing(value_index) && (value_index > name_index)
+                name = join(tokens[name_index + 1 : value_index - 1], " ")
+                value = tokens[value_index + 1]
+
+                if name == "Hash"
+                    tt_resize!(parse(Int, value))
+                end
+            end
         elseif cmd == "ucinewgame"
             position = parse_fen(STARTPOS)
+            tt_clear!()
         
         elseif cmd == "position"
             position = parse_position(tokens)
