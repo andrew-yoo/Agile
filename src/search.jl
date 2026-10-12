@@ -147,7 +147,18 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         push!(history, child.hash)
 
-        score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv && (i == firstindex(moves)))
+        if legal == 1
+            # Full window on first legal move
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv)
+        else
+            # Scout search
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, -alpha - 1, - alpha, context, false)
+
+            # Re-search full window if alpha is raised
+            if !context.stopped && (score > alpha) && (score < beta)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv)
+            end
+        end
 
         pop!(history)
 
@@ -241,7 +252,18 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         push!(history, child.hash)
 
-        score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true)
+        if legal == 1
+            # Full window on first legal root move
+            score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true)
+        else
+            # Scout search
+            score = - negamax!(child, depth - 1, 1, buffers, history, root_index, -alpha - 1, - alpha, context, false)
+
+            # Re-search full window if alpha is raised
+            if !context.stopped && (score > alpha) && (score < beta)
+                score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true)
+            end
+        end
 
         pop!(history)
 
