@@ -8,7 +8,7 @@ function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
     len = length(tokens)
 
     if len == 1
-        return parse_fen(STARTPOS)
+        position = parse_fen(STARTPOS)
         return position, UInt64(position.hash)
     end
 
