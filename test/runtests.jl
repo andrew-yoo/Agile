@@ -1,4 +1,4 @@
-using Agile: parse_fen, Position, generate_moves, make_move, in_check, compute_hash
+using Agile: parse_fen, Position, generate_moves, make_move, in_check, compute_hash, is_repetition, parse_uci_move
 using Test
 
 function perft(position::Position, depth::Int)::UInt64
@@ -94,4 +94,25 @@ end
     walk_verify_test("8/8/8/8/8/8/6k1/4K2R w K - 0 1", 4)
     walk_verify_test("8/8/8/8/8/8/1k6/R3K3 w Q - 0 1", 4)
     walk_verify_test("4k2r/6K1/8/8/8/8/8/8 w k - 0 1", 4)
+end
+
+@testset "Repetition" begin
+    p1 = parse_fen("4k3/8/8/8/8/8/8/4K2R w - - 0 1")
+    history = UInt64[p1.hash]
+
+    # Twofold
+    for mv in ("h1g1", "e8d8", "g1h1", "d8e8")
+        p1 = make_move(p1, parse_uci_move(p1, mv))
+        push!(history, p1.hash)
+    end
+    @test p1.hash == history[1]
+    @test !is_repetition(history, length(history), Int(p1.halfmove))
+
+    # Threefold
+    for mv in ("h1g1", "e8d8", "g1h1", "d8e8")
+        p1 = make_move(p1, parse_uci_move(p1, mv))
+        push!(history, p1.hash)
+    end
+    @test p1.hash == history[1] == history[5]
+    @test is_repetition(history, length(history), Int(p1.halfmove))
 end

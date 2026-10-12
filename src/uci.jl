@@ -4,11 +4,12 @@ const AUTHOR_STRING = "Andrew Yoo"
 const HASH_STRINGS = ["1", "1", "1048576"]
 const MOVE_OVERHEAD_MS = 100
 
-function parse_position(tokens)
+function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
     len = length(tokens)
 
     if len == 1
-        return parse_fen(STARTPOS)
+        position = parse_fen(STARTPOS)
+        return position, UInt64[position.hash]
     end
 
     position_type = tokens[2]
@@ -25,8 +26,10 @@ function parse_position(tokens)
     else
         # Defaults to startpos upon unrecognized position
         position = parse_fen(STARTPOS)
-
+        moves_marker_index = 3
     end
+
+    history = UInt64[position.hash]
 
     # Count moves only if the "moves" string is included
     if (moves_marker_index <= len) && (tokens[moves_marker_index] == "moves")
@@ -41,10 +44,11 @@ function parse_position(tokens)
             end
 
             position = make_move(position, move)
+            push!(history, position.hash)
         end
     end
 
-    return position
+    return position, history
 end
 
 function parse_depth(tokens)::Int
@@ -99,9 +103,9 @@ function compute_budget(position::Position, tokens)::Tuple{Int, Int}
     return 0, max_depth
 end
 
-function handle_go(position::Position, tokens)
+function handle_go(position::Position, history::Vector{UInt64}, tokens)
     budget, depth = compute_budget(position, tokens)
-    best_move, best_score = search_iterative(position, depth, budget)
+    best_move, best_score = search_iterative(position, depth, budget, history)
 
     if !isnothing(best_move)
         best_move_uci = move_to_uci(best_move)
@@ -130,6 +134,8 @@ end
 
 function uci_loop()
     position = parse_fen(STARTPOS)
+    history = UInt64[position.hash]
+
     while !eof(stdin)
         line = strip(readline(stdin))
         
@@ -165,13 +171,14 @@ function uci_loop()
             end
         elseif cmd == "ucinewgame"
             position = parse_fen(STARTPOS)
+            history = UInt64[position.hash]
             tt_clear!()
         
         elseif cmd == "position"
-            position = parse_position(tokens)
+            position, history = parse_position(tokens)
 
         elseif cmd == "go"
-            handle_go(position, tokens)
+            handle_go(position, history, tokens)
 
         elseif cmd == "stop"
 
