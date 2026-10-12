@@ -10,7 +10,7 @@ function workload()
         pos = Agile.make_move(pos, m)
     end
 
-    # Core search / movegen / eval.
+    # Core search, movegen, eval, ...
     Agile.evaluate(pos)
     Agile.search(pos, 3)
     Agile.move_to_uci(Agile.generate_moves(pos)[1])
@@ -24,7 +24,7 @@ function workload()
     Agile.parse_depth(["go", "depth", "3"])
     Agile.score_string(0)
     Agile.score_string(Agile.MATE - 1)
-    Agile.handle_go(pos, ["go", "depth", "1"])
+    Agile.handle_go(pos, UInt64[pos.hash], ["go", "depth", "1"])
 
     return nothing
 end

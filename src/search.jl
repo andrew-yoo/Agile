@@ -145,6 +145,8 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         legal += 1
 
+        push!(history, child.hash)
+
         score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv && (i == firstindex(moves)))
 
         pop!(history)
@@ -195,6 +197,12 @@ function search(position::Position, depth::Int, first_move=nothing)
 end
 
 function search(position::Position, depth::Int, first_move, context::SearchContext)
+    return search(position, depth, first_move, context, UInt64[position.hash])
+end
+
+function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64})
+    root_index = length(history)
+
     buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
     
     moving_color = Int(position.side)
@@ -231,7 +239,11 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         legal += 1
 
-        score = - negamax!(child, depth - 1, 1, buffers, - beta, - alpha, context, true)
+        push!(history, child.hash)
+
+        score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true)
+
+        pop!(history)
 
         if context.stopped
             return best_move, best_score
@@ -262,7 +274,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     return best_move, best_score
 end
 
-function search_iterative(position::Position, max_depth::Int, budget_ms::Int)
+function search_iterative(position::Position, max_depth::Int, budget_ms::Int, history::Vector{UInt64}=UInt64[position.hash])
     if budget_ms > 0
         deadline = time_ns() + UInt64(budget_ms) * 1_000_000
     else
@@ -279,7 +291,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int)
     for depth in 1:max_depth
         t0 = time_ns()
 
-        move, score = search(position, depth, first, context)
+        move, score = search(position, depth, first, context, history)
         elapsed = (time_ns() - t0) ÷ 1_000_000
 
         if context.stopped
