@@ -89,7 +89,7 @@ end
     return moves[i]
 end
 
-function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext, pv::Bool)::Int
+function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, history::Vector{UInt64}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool)::Int
     context.nodes += 1
 
     if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
@@ -100,8 +100,8 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         return 0
     end
 
-    # Check 50-move
-    if position.halfmove >= 100
+    # Check 50-move and threefold
+    if (position.halfmove >= 100) || is_repetition(history, root_index, Int(position.halfmove))
         return 0
     end
 
@@ -145,7 +145,9 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         legal += 1
 
-        score = - negamax!(child, depth - 1, ply + 1, buffers, - beta, - alpha, context, pv && (i == firstindex(moves)))
+        score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv && (i == firstindex(moves)))
+
+        pop!(history)
 
         if context.stopped
             return 0
