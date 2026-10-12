@@ -9,7 +9,7 @@ function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
 
     if len == 1
         position = parse_fen(STARTPOS)
-        return position, UInt64(position.hash)
+        return position, UInt64[position.hash]
     end
 
     position_type = tokens[2]
@@ -26,6 +26,7 @@ function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
     else
         # Defaults to startpos upon unrecognized position
         position = parse_fen(STARTPOS)
+        moves_marker_index = 3
     end
 
     history = UInt64[position.hash]
