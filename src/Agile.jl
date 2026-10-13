@@ -14,6 +14,7 @@ include("tt.jl")
 include("repetition.jl")
 include("search.jl")
 include("moveio.jl")
+include("bench.jl")
 include("uci.jl")
 
 function julia_main()::Int32
