@@ -180,6 +180,13 @@ function uci_loop()
         elseif cmd == "go"
             handle_go(position, history, tokens)
 
+        elseif cmd == "bench"
+            if length(tokens) >= 2
+                bench(parse(Int, tokens[2]))
+            else
+                bench()
+            end
+
         elseif cmd == "stop"
 
         elseif cmd == "quit"
