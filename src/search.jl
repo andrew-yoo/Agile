@@ -14,6 +14,10 @@ const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
 
 const MAX_PLY = 64
 
+const RFP_MAX_DEPTH = 7
+const RFP_MARGIN_BASE = 0
+const RFP_MARGIN_MULTIPLIER = 70
+
 
 mutable struct SearchContext
     nodes::Int
@@ -123,6 +127,16 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     end
 
     moving_color = Int(position.side)
+
+    # Reverse futility pruning
+    if !pv && (depth <= RFP_MAX_DEPTH) && !in_check(position, moving_color)
+        eval = evaluate(position)
+        margin = RFP_MARGIN_MULTIPLIER * depth + RFP_MARGIN_BASE
+
+        if (eval - margin >= beta) && (abs(beta) < MATE - MAX_PLY)
+            return eval - margin
+        end
+    end
 
     moves = buffers[ply + 1]
 
