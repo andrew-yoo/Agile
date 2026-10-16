@@ -17,7 +17,7 @@ const MAX_PLY = 64
 const RFP_MAX_DEPTH = 7
 const RFP_MARGIN_BASE = 0
 const RFP_MARGIN_MULTIPLIER = 70
-const RFP_IMPROVING_MULTIPLIER = 15
+
 
 mutable struct SearchContext
     nodes::Int
@@ -93,7 +93,7 @@ end
     return moves[i]
 end
 
-function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, evals::Vector{Int}, history::Vector{UInt64}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool)::Int
+function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, history::Vector{UInt64}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool)::Int
     context.nodes += 1
 
     if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
@@ -127,18 +127,11 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     end
 
     moving_color = Int(position.side)
-    eval = evaluate(position)
-    evals[ply + 1] = eval
 
     # Reverse futility pruning
     if !pv && (depth <= RFP_MAX_DEPTH) && !in_check(position, moving_color)
-        improving = (ply >= 2) && (eval > evals[ply - 1])
-
+        eval = evaluate(position)
         margin = RFP_MARGIN_MULTIPLIER * depth + RFP_MARGIN_BASE
-
-        if improving
-            margin -= RFP_IMPROVING_MULTIPLIER * depth
-        end
 
         if (eval - margin >= beta) && (abs(beta) < MATE - MAX_PLY)
             return eval - margin
@@ -170,14 +163,14 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         if legal == 1
             # Full window on first legal move
-            score = - negamax!(child, depth - 1, ply + 1, buffers, evals, history, root_index, - beta, - alpha, context, pv)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv)
         else
             # Scout search
-            score = - negamax!(child, depth - 1, ply + 1, buffers, evals, history, root_index, -alpha - 1, - alpha, context, false)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, -alpha - 1, - alpha, context, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, evals, history, root_index, - beta, - alpha, context, pv)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv)
             end
         end
 
@@ -224,8 +217,6 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     return best_score
 end
 
-# TODO: fix this mess
-
 function search(position::Position, depth::Int, first_move=nothing)
     return search(position, depth, first_move, SearchContext(0, UInt64(0), false))
 end
@@ -238,9 +229,6 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     root_index = length(history)
 
     buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
-
-    evals = zeros(Int, length(buffers))
-    evals[1] = evaluate(position)
     
     moving_color = Int(position.side)
     
@@ -280,14 +268,14 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         if legal == 1
             # Full window on first legal root move
-            score = - negamax!(child, depth - 1, 1, buffers, evals, history, root_index, - beta, - alpha, context, true)
+            score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true)
         else
             # Scout search
-            score = - negamax!(child, depth - 1, 1, buffers, evals, history, root_index, -alpha - 1, - alpha, context, false)
+            score = - negamax!(child, depth - 1, 1, buffers, history, root_index, -alpha - 1, - alpha, context, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, 1, buffers, evals, history, root_index, - beta, - alpha, context, true)
+                score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true)
             end
         end
 
