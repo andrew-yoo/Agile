@@ -292,7 +292,7 @@ function make_move(position::Position, move::Move)::Position
         new_hash)
 end
 
-function make_null_move(position::Position)::position
+@inline function make_null_move(position::Position)::Position
     new_hash = position.hash ⊻ ZOBRIST_SIDE
 
     if position.ep != NO_SQUARE
@@ -309,4 +309,18 @@ function make_null_move(position::Position)::position
         position.mailbox,
         new_hash
     )
+end
+
+@inline function has_non_pawn_material(position::Position)::Bool
+    color = Int(position.side)
+
+    if color == WHITE
+        occupancy = WHITE_OCCUPANCY
+    else
+        occupancy = BLACK_OCCUPANCY
+    end
+
+    non_pawns = position.bitboards[KNIGHT] | position.bitboards[BISHOP] | position.bitboards[ROOK] | position.bitboards[QUEEN]
+
+    return (non_pawns & position.bitboards[occupancy]) != 0
 end
