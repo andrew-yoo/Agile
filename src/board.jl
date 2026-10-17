@@ -296,11 +296,11 @@ end
     new_hash = position.hash ⊻ ZOBRIST_SIDE
 
     if position.ep != NO_SQUARE
-        new_hash ⊻ ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
+        new_hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
     end
 
     return Position(
-        bitboards,
+        position.bitboards,
         UInt8(3) - position.side,
         position.castling,
         NO_SQUARE,
