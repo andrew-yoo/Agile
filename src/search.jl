@@ -59,7 +59,7 @@ end
     return nothing
 end
 
-function move_order_score(position:: Position, move::Move)::Int32
+function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE, killer2::Move=NO_MOVE)::Int32
     move_flag = move.flag
 
     if move_flag == flag.EP
@@ -83,14 +83,23 @@ function move_order_score(position:: Position, move::Move)::Int32
         return GOOD_CAPTURES_BASE + AVERAGE_PIECE_SCORE[victim] - AVERAGE_PIECE_SCORE[attacker]
     end
 
+    if same_move(move, killer1)
+        return KILLER_MOVE_SCORE_0
+    elseif same_move(move, killer2)
+        return KILLER_MOVE_SCORE_1
+    end
+
     return 0
 end
 
-function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing)
+function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing, killers::Tuple{Move, Move}=NO_KILLERS)
     # Assign every move a move-ordering score
+
+    killer1, killer2 = killers
+
     for index in eachindex(moves)
         move = moves[index]
-        score = move_order_score(position, move)
+        score = move_order_score(position, move, killer1, killer2)
 
         moves[index] = Move(move.from, move.to, move.flag, score)
     end
@@ -127,7 +136,7 @@ end
     return moves[i]
 end
 
-function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, history::Vector{UInt64}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool, null_move::Bool)::Int
+function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, history::Vector{UInt64}, killers::Vector{Tuple{Move, Move}}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool, null_move::Bool)::Int
     context.nodes += 1
 
     if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
@@ -160,6 +169,8 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         end
     end
 
+    killers[ply + 2] = NO_KILLERS
+
     moving_color = Int(position.side)
 
     if !pv && !in_check(position, moving_color)
@@ -182,7 +193,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
             child = make_null_move(position)
             push!(history, child.hash)
 
-            score = - negamax!(child, search_depth, ply + 1, buffers, history, root_index, - beta, - beta + 1, context, false, true)
+            score = - negamax!(child, search_depth, ply + 1, buffers, history, killers, root_index, - beta, - beta + 1, context, false, true)
 
             pop!(history)
 
@@ -203,7 +214,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     moves = buffers[ply + 1]
 
     generate_moves!(moves, position)
-    score_moves!(moves, position, tt_move)
+    score_moves!(moves, position, tt_move, killers[ply + 1])
 
     best_score = - (MATE + 1)
     best_move = nothing
@@ -225,14 +236,14 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         if legal == 1
             # Full window on first legal move
-            score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv, false)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers,  root_index, - beta, - alpha, context, pv, false)
         else
             # Scout search
-            score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, -alpha - 1, - alpha, context, false, false)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, false, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, root_index, - beta, - alpha, context, pv, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - beta, - alpha, context, pv, false)
             end
         end
 
@@ -252,6 +263,9 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
         end
 
         if alpha >= beta
+            if is_quiet_move(position, move)
+                update_killers!(killers, ply, move)
+            end
             break
         end
     end
@@ -288,9 +302,16 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64})
+    killers = fill(NO_KILLERS, max(depth, MAX_PLY) + 2)
+    return search(position, depth, first_move, context, history, killers)
+end
+
+function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64}, killers::Vector{Tuple{Move, Move}})
     root_index = length(history)
 
     buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
+
+    killers[2] = NO_KILLERS
     
     moving_color = Int(position.side)
     
@@ -306,7 +327,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
         tt_move = info[1]
     end
 
-    score_moves!(moves, position, tt_move)
+    score_moves!(moves, position, tt_move, killers[1])
 
     search_bound = MATE + 1
     best_move = nothing
@@ -330,14 +351,14 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         if legal == 1
             # Full window on first legal root move
-            score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true, false)
+            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, true, false)
         else
             # Scout search
-            score = - negamax!(child, depth - 1, 1, buffers, history, root_index, -alpha - 1, - alpha, context, false, false)
+            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, false, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, 1, buffers, history, root_index, - beta, - alpha, context, true, false)
+                score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, true, false)
             end
         end
 
@@ -386,10 +407,12 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
 
     tt_new_generation!()
 
+    killers = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
+
     for depth in 1:max_depth
         t0 = time_ns()
 
-        move, score = search(position, depth, first, context, history)
+        move, score = search(position, depth, first, context, history, killers)
         elapsed = (time_ns() - t0) ÷ 1_000_000
 
         if context.stopped
