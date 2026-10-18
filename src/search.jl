@@ -25,10 +25,37 @@ const NMP_BASE = 4
 const NMP_DIVISOR = 3
 const NMP_MARGIN = 0
 
+const LMR_MIN_DEPTH = 3
+const LMR_MIN_MOVES_PV = 3
+const LMR_MIN_MOVES_NON_PV = 2
+
 mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
     stopped::Bool
+end
+
+const LMR_TABLE = let
+    table = zeros(Int, 64, 64)
+
+    for depth in 1:63, moves in 1:63
+        table[depth, moves] = trunc(Int, 0.7844 + log(depth) * log(moves) / 2.4696)
+    end
+    table
+end
+
+@inline function lmr_reduction(depth::Int, moves::Int, is_pv::Bool, is_killer::Bool)::Int
+    @inbounds r = LMR_TABLE[min(depth, 63), min(moves, 63)]
+
+    if !is_pv
+        r += 1
+    end
+
+    if is_killer
+        r -= 1
+    end
+
+    return max(0, r)
 end
 
 @inline function same_move(a::Move, b::Move)::Bool
