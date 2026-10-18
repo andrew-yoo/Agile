@@ -1,4 +1,4 @@
-const BENCH_DEPTH = 6
+const BENCH_DEPTH = 8
 
 # Taken from Stormphrax (https://github.com/Ciekce/Stormphrax/blob/main/src/bench.cpp)
 const BENCH_FENS = [
@@ -59,12 +59,13 @@ function bench_search(position::Position, max_depth::Int)::Int
     context = SearchContext(0, UInt64(0), false)
 
     history = UInt64[position.hash]
+    killers = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
     first_move = nothing
 
     tt_new_generation!()
 
     for depth in 1:max_depth
-        move, score = search(position, depth, first_move, context, history)
+        move, score = search(position, depth, first_move, context, history, killers)
 
         if isnothing(move)
             break
