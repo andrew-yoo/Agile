@@ -200,7 +200,9 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
     moving_color = Int(position.side)
 
-    if !pv && !in_check(position, moving_color)
+    in_check_now = in_check(position, moving_color)
+
+    if !pv && !in_check_now
         eval = evaluate(position)
 
         # Reverse futility pruning
@@ -248,6 +250,14 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
     legal = 0
 
+    killer1, killer2 = killers[ply + 1]
+
+    if pv
+        threshold = LMR_MIN_MOVES_PV
+    else
+        threshold = LMR_MIN_MOVES_NON_PV
+    end
+
     for i in eachindex(moves)
         move = select_best!(moves, i)
 
@@ -259,6 +269,16 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         legal += 1
 
+        # Late move reduction
+
+        reduction = 0
+        
+        if (legal > threshold) && (depth >= LMR_MIN_DEPTH) && !in_check_now && is_quiet_move(position, move)
+            is_killer = same_move(move, killer1) || same_move(move, killer2)
+            reduction = lmr_reduction(depth, legal, pv, is_killer)
+            reduction = min(reduction, depth - 2)
+        end
+
         push!(history, child.hash)
 
         if legal == 1
@@ -266,7 +286,11 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
             score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers,  root_index, - beta, - alpha, context, pv, false)
         else
             # Scout search
-            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, false, false)
+            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, false, false)
+
+            if !context.stopped && (reduction > 0) && (score > alpha)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - alpha - 1, - alpha, context, false, false)
+            end
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
@@ -298,7 +322,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
     end
 
     if legal == 0
-        if in_check(position, moving_color)
+        if in_check_now
             # Checkmate
             return - MATE + ply
         else
