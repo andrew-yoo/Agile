@@ -1,4 +1,4 @@
-const BENCH_DEPTH = 6
+const BENCH_DEPTH = 8
 
 # Taken from Stormphrax (https://github.com/Ciekce/Stormphrax/blob/main/src/bench.cpp)
 const BENCH_FENS = [
