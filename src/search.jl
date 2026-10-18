@@ -14,6 +14,8 @@ const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
 
 const MAX_PLY = 64
 
+const NO_KILLERS = (NO_MOVE, NO_MOVE)
+
 const RFP_MAX_DEPTH = 7
 const RFP_MARGIN_BASE = 0
 const RFP_MARGIN_MULTIPLIER = 70
@@ -27,6 +29,34 @@ mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
     stopped::Bool
+end
+
+@inline function same_move(a::Move, b::Move)::Bool
+    return (a.from == b.from) && (a.to == b.to) && (a.flag == b.flag)
+end
+
+@inline function is_quiet_move(position::Position, move::Move)::Bool
+    move_flag = move.flag
+
+    if (move_flag == flag.EP) || (move_flag == flag.PROMO_N) || (move_flag == flag.PROMO_B) || (move_flag == flag.PROMO_R) || (move_flag == flag.PROMO_Q)
+        return false
+    end
+
+    @inbounds value = position.mailbox[move.to + 1]
+
+    return value == EMPTY
+end
+
+@inline function update_killers!(killers::Vector{Tuple{Move, Move}}, ply::Int, move::Move)::Nothing
+    index = ply + 1
+    
+    first = killers[index][1]
+
+    if !same_move(first, move)
+        killers[index] = (Move(move.from, move.to, move.flag, Int32(0)), first)
+    end
+
+    return nothing
 end
 
 function move_order_score(position:: Position, move::Move)::Int32

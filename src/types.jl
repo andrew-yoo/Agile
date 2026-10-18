@@ -37,6 +37,8 @@ struct Move
     score::Int32
 end
 
+const NO_MOVE = Move(NO_SQUARE, NO_SQUARE, flag.QUIET, Int32(0))
+
 struct Position
     bitboards::SVector{8, UInt64}
     side::UInt8
