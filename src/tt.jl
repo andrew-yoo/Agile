@@ -96,3 +96,23 @@ function tt_store!(key::UInt64, move::Union{Nothing,Move}, score::Int, static_ev
             Int16(static_eval), UInt8(depth), tt_flags(bound, TT.generation, is_pv))
     end
 end
+
+function tt_hashfull()::Int
+    sample = min(length(TT.entries), 1000)
+
+    if sample == 0
+        return 0
+    end
+
+    used = 0
+    generation = TT.generation
+
+    @inbounds for i in 1:sample
+        entry = TT.entries[i]
+
+        if (entry.key != 0) && (tt_generation(entry.flags) == generation)
+            used += 1
+        end
+    end
+    return (used * 1000) ÷ sample
+end
