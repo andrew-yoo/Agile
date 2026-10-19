@@ -29,10 +29,43 @@ const LMR_MIN_DEPTH = 3
 const LMR_MIN_MOVES_PV = 3
 const LMR_MIN_MOVES_NON_PV = 2
 
+const COOPERATIVE = Threads.nthreads() == 1
+
 mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
     stopped::Bool
+    node_limit::Int
+    seldepth::Int
+    stop::Threads.Atomic{Bool}
+end
+
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false))
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false))
+
+@inline function check_limits!(context::SearchContext)::Nothing
+    # Node limit
+    if (context.node_limit > 0) && (context.nodes >= context.node_limit)
+        context.stopped = true
+        return nothing
+    end
+
+    # Time limit and `stop` command
+    if (context.nodes & 2047) == 2047
+        if (context.deadline != 0) && (time_ns() >= context.deadline)
+            context.stopped = true
+        elseif context.stop[]
+            context.stopped = true
+        end
+
+        if COOPERATIVE && ((context.nodes & 4095) == 4095)
+            yield()
+            if context.stop[]
+                context.stopped = true
+            end
+        end
+    end
+    return nothing
 end
 
 const LMR_TABLE = let
@@ -166,9 +199,11 @@ end
 function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, history::Vector{UInt64}, killers::Vector{Tuple{Move, Move}}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool, null_move::Bool)::Int
     context.nodes += 1
 
-    if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
-        context.stopped = true
+    if ply > context.seldepth
+        context.seldepth = ply
     end
+
+    check_limits!(context)
 
     if context.stopped
         return 0
@@ -501,10 +536,11 @@ end
 function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext)::Int
     context.nodes += 1
 
-    # Check the deadline periodically
-    if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
-        context.stopped  = true
+    if ply > context.seldepth
+        context.seldepth = ply
     end
+
+    check_limits!(context)
 
     if context.stopped
         return 0
