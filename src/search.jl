@@ -577,29 +577,41 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
     return search_iterative(position, max_depth, budget_ms, history, context)
 end
 
-function search_iterative(position::Position, max_depth::Int, budget_ms::Int, history::Vector{UInt64}=UInt64[position.hash], context::SearchContext)
+function search_iterative(position::Position, max_depth::Int, budget_ms::Int, history::Vector{UInt64}, context::SearchContext)
     if budget_ms > 0
         deadline = time_ns() + UInt64(budget_ms) * 1_000_000
     else
         deadline = UInt64(0)
     end
 
-    context = SearchContext(0, UInt64(0), false)  
+    t0 = time_ns()
+
     best_move = nothing
     best_score = 0
+    best_depth = 0
+    best_pv = Move[]
     first = nothing
 
     tt_new_generation!()
 
-    killers = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
+    killers  = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
+    pv_table = PVTable(max(max_depth, MAX_PLY) + 2)
 
     for depth in 1:max_depth
-        t0 = time_ns()
+        if context.stop[]
+            context.stopped = true
+            break
+        end
 
-        move, score = search(position, depth, first, context, history, killers)
-        elapsed = (time_ns() - t0) ÷ 1_000_000
+        context.seldepth = 0
+
+        move, score = search(position, depth, first, context, history, killers, pv_table)
 
         if context.stopped
+            if isnothing(best_move) && !isnothing(move)
+                best_move = move
+                best_score = score
+            end
             break
         end
 
@@ -613,7 +625,11 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
 
         best_move = move
         best_score = score
+        best_depth = depth
+        best_pv = pv_line(pv_table)
         first = move
+
+        elapsed = (time_ns() - t0) ÷ 1_000_000
 
         if elapsed > 0
             nps = (context.nodes * 1000) ÷ elapsed
@@ -621,13 +637,62 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
             nps = 0
         end
 
-        println("info depth $depth score $(score_string(score)) time $elapsed nodes $(context.nodes) nps $nps pv $(move_to_uci(move))")
+        pv_string = join(move_to_uci.(best_pv), " ")
+
+        println(
+            "info " *
+            "depth $depth " *
+            "seldepth $(context.seldepth) " *
+            "score $(score_string(score)) " *
+            "nodes $(context.nodes) " *
+            "nps $nps " *
+            "hashfull $(tt_hashfull()) " *
+            "time $elapsed " *
+            "pv $pv_string"
+        )
         flush(stdout)
 
         if (deadline != 0) && (time_ns() >= deadline)
             break
         end
     end
+
+    # Fallback if stopped before depth 1
+    if isnothing(best_move) && context.stopped
+        best_move = first_legal_move(position)
+    end
+
+    if !isnothing(best_move)
+        elapsed = (time_ns() - t0) ÷ 1_000_000
+
+        if elapsed > 0
+            nps = (context.nodes * 1000) ÷ elapsed
+        else
+            nps = 0
+        end
+
+        if isempty(best_pv)
+            final_pv = [best_move]
+        else
+            final_pv = best_pv
+        end
+
+        pv_string = join(move_to_uci.(final_pv), " ")
+
+        println(
+            "info " *
+            "depth $best_depth " *
+            "seldepth $(context.seldepth) " *
+            "score $(score_string(best_score)) " *
+            "nodes $(context.nodes) " *
+            "nps $nps " *
+            "hashfull $(tt_hashfull()) " *
+            "time $elapsed " *
+            "pv $pv_string"
+        )
+        flush(stdout)
+    end
+
     return best_move, best_score
 end
 
