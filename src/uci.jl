@@ -3,6 +3,14 @@ const VERSION_STRING = "0.1.0"
 const AUTHOR_STRING = "Andrew Yoo"
 const HASH_STRINGS = ["1", "1", "1048576"]
 const MOVE_OVERHEAD_MS = 100
+const MOVETIME_LATENCY_MS = 10
+const DEFAULT_MAX_DEPTH = 128
+
+struct SearchLimits
+    max_depth::Int
+    budget_ms::Int
+    node_limit::Int
+end
 
 function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
     len = length(tokens)
@@ -71,41 +79,53 @@ function parse_int_options(tokens, name, default=0)
     return default
 end
 
-function compute_budget(position::Position, tokens)::Tuple{Int, Int}
-    max_depth = parse_depth(tokens)
+function parse_go_limits(position::Position, tokens)::SearchLimits
+    max_depth = clamp(parse_int_options(tokens, "depth", DEFAULT_MAX_DEPTH), 1, DEFAULT_MAX_DEPTH)
+    
+    node_limit = max(parse_int_options(tokens, "nodes", 0),0)
+    movetime = max(parse_int_options(tokens, "movetime", 0), 0)
+    infinite = "infinite" in tokens
 
-    movetime = parse_int_options(tokens, "movetime")
+    budget = 0
 
-    if movetime > 0
-        return max(movetime - MOVE_OVERHEAD_MS, 1), max_depth
+    if !infinite
+        if movetime > 0
+            budget = max(movetime - MOVETIME_LATENCY_MS, 1)
+        else
+            wtime = max(parse_int_options(tokens, "wtime"), 0)
+            btime = max(parse_int_options(tokens, "btime"), 0)
+            winc = max(parse_int_options(tokens, "winc"), 0)
+            binc = max(parse_int_options(tokens, "binc"), 0)
+
+            if position.side == WHITE
+                remaining = wtime
+                inc = winc
+            else
+                remaining = btime
+                inc = binc
+            end
+
+            if remaining > 0
+                available = max(remaining - MOVE_OVERHEAD_MS, 0)
+
+                if available > 0
+                    budget = clamp((available ÷ 20) + (inc ÷ 2), 1, available)
+                else
+                    budget = 0
+                end
+            end
+        end
     end
 
-    wtime = parse_int_options(tokens, "wtime")
-    btime = parse_int_options(tokens, "btime")
-    winc  = parse_int_options(tokens, "winc")
-    binc  = parse_int_options(tokens, "binc")
-
-    if position.side == WHITE
-        remaining = wtime
-        inc = winc
-    else
-        remaining = btime
-        inc = binc
-    end
-
-    if remaining > 0
-        available =  max(remaining - MOVE_OVERHEAD_MS, 0)
-        budget = clamp((available ÷ 20) + (inc ÷ 2), 1, available)
-
-        return budget, max_depth
-    end
-
-    return 0, max_depth
+    return SearchLimits(max_depth, budget, node_limit)
 end
 
 function handle_go(position::Position, history::Vector{UInt64}, tokens)
-    budget, depth = compute_budget(position, tokens)
-    best_move, best_score = search_iterative(position, depth, budget, history)
+    limits = parse_go_limits(position, tokens)
+
+    context = SearchContext(0, UInt64(0), false, limits.node_limit, 0)
+
+    best_move, best_score = search_iterative(position, limits.max_depth, limits.budget_ms, history, context)
 
     if !isnothing(best_move)
         best_move_uci = move_to_uci(best_move)
