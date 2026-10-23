@@ -120,21 +120,88 @@ function parse_go_limits(position::Position, tokens)::SearchLimits
     return SearchLimits(max_depth, budget, node_limit)
 end
 
-function handle_go(position::Position, history::Vector{UInt64}, tokens)
-    limits = parse_go_limits(position, tokens)
+const ACTIVE_SEARCH = Ref{Union{Nothing, SearchContext}}(nothing)
+const SEARCH_TASK = Ref{Union{Nothing, Task}}(nothing)
+
+function is_searching()::Bool
+    task = SEARCH_TASK[]
+    return !isnothing(task) && !istaskdone(task)
+end
+
+function reap_search!()::Nothing
+    task = SEARCH_TASK[]
+
+    if !isnothing(task) && istaskdone(task)
+        SEARCH_TASK[] = nothing
+        ACTIVE_SEARCH[] = nothing
+    end
+    return nothing
+end
+
+function stop_search!(wait_for_finish::Bool=false)::Nothing
+    context = ACTIVE_SEARCH[]
+
+    if !isnothing(context)
+        context.stop[] = true
+    end
+
+    if wait_for_finish
+        task = SEARCH_TASK[]
+
+        if !isnothing(task) && !istaskdone(task)
+            wait(task)
+        end
+
+        reap_search!()
+    end
+    return nothing
+end
+
+function run_search(position::Position, history::Vector{UInt64}, limits::SearchLimits, context::SearchContext)::Nothing
+    try
+        best_move, best_score = search_iterative(position, limits.max_depth, limits.budget_ms, history, context)
+
+        if isnothing(best_move)
+            move_string = "0000"
+        else
+            move_string = move_to_uci(best_move)
+        end
+
+        println("bestmove $move_string")
+    catch error
+        println("info string search error: ", sprint(showerror, error))
+        println("bestmove 0000")
+    finally
+        flush(stdout)
+    end
+end
+
+function start_search(position::Position, history::Vector{UInt64}, limits::SearchLimits)::Task
+    if is_searching()
+        stop_search!(wait_for_finish=true)
+    end
+    
+    reap_search!()
 
     context = SearchContext(0, UInt64(0), false, limits.node_limit, 0)
 
-    best_move, best_score = search_iterative(position, limits.max_depth, limits.budget_ms, history, context)
+    ACTIVE_SEARCH[] = context
 
-    if !isnothing(best_move)
-        best_move_uci = move_to_uci(best_move)
+    task = if COOPERATIVE
+        @async run_search(position, history, limits, context)
     else
-        best_move_uci = "0000"
+        Threads.@spawn run_search(position, history, limits, context)
     end
 
-    println("bestmove $best_move_uci")
-    flush(stdout)
+    SEARCH_TASK[] = task
+
+    return task
+end
+
+function handle_go(position::Position, history::Vector{UInt64}, tokens)
+    limits = parse_go_limits(position, tokens)
+
+    return start_search(position, history, limits)
 end
 
 function score_string(score::Int)
