@@ -230,6 +230,8 @@ function uci_loop()
             continue
         end
 
+        reap_search!()
+
         tokens = split(line)
         cmd = tokens[1]
 
@@ -245,6 +247,8 @@ function uci_loop()
             flush(stdout)
 
         elseif cmd == "setoption"
+            stop_search!(true)
+
             name_index = findfirst(==("name"), tokens)
             value_index = findfirst(==("value"), tokens)
 
@@ -256,18 +260,23 @@ function uci_loop()
                     tt_resize!(parse(Int, value))
                 end
             end
+
         elseif cmd == "ucinewgame"
+            stop_search!(true)
             position = parse_fen(STARTPOS)
             history = UInt64[position.hash]
             tt_clear!()
         
         elseif cmd == "position"
+            stop_search!(true)
             position, history = parse_position(tokens)
 
         elseif cmd == "go"
             handle_go(position, history, tokens)
 
         elseif cmd == "bench"
+            stop_search!(true)
+
             if length(tokens) >= 2
                 bench(parse(Int, tokens[2]))
             else
@@ -275,9 +284,14 @@ function uci_loop()
             end
 
         elseif cmd == "stop"
+            # Immediately stop the search
+            stop_search!()
 
         elseif cmd == "quit"
+            stop_search!(true)
             break
         end
     end
+
+    stop_search!(true)
 end
