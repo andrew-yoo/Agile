@@ -27,6 +27,8 @@ function workload()
     Agile.parse_go_limits(pos, ["go", "depth", "3"])
     Agile.tt_hashfull()
 
+    task = Agile.handle_go(pos, UInt64[pos.hash], ["go", "depth", "1"])
+
     if !isnothing(task)
         wait(task)
     end
