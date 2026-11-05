@@ -178,7 +178,7 @@ end
 
 function start_search(position::Position, history::Vector{UInt64}, limits::SearchLimits)::Task
     if is_searching()
-        stop_search!(wait_for_finish=true)
+        stop_search!(true)
     end
     
     reap_search!()
