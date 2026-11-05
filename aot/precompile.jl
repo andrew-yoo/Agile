@@ -24,7 +24,12 @@ function workload()
     Agile.parse_depth(["go", "depth", "3"])
     Agile.score_string(0)
     Agile.score_string(Agile.MATE - 1)
-    Agile.handle_go(pos, UInt64[pos.hash], ["go", "depth", "1"])
+    Agile.parse_go_limits(pos, ["go", "depth", "3"])
+    Agile.tt_hashfull()
+
+    if !isnothing(task)
+        wait(task)
+    end
 
     return nothing
 end
