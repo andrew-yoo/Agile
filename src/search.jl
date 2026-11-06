@@ -1,15 +1,15 @@
 const MATE = 32000
 
-# Constants from Aspen
-const MAX_HISTORY_SCORE   = 16384
-const HASH_MOVE_SCORE     = 320000
-const QUEEN_PROMOTION     = 170000
+# Random constants from Aspen
+const MAX_HISTORY_SCORE = 16384
+const HASH_MOVE_SCORE = 320000
+const QUEEN_PROMOTION = 170000
 const QUEEN_PROMO_CAPTURE = 180000
-const GOOD_CAPTURES_BASE  = MAX_HISTORY_SCORE * 4
+const GOOD_CAPTURES_BASE = MAX_HISTORY_SCORE * 4
 const KILLER_MOVE_SCORE_0 = MAX_HISTORY_SCORE * 3 + 2
 const KILLER_MOVE_SCORE_1 = MAX_HISTORY_SCORE * 3 + 1
-const BAD_CAPTURES_BASE   = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
-const UNDER_PROMOTIONS    = -100000
+const BAD_CAPTURES_BASE = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
+const UNDER_PROMOTIONS = - 100000
 const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
 
 const MAX_PLY = 64
@@ -105,6 +105,50 @@ function pv_line(pv::PVTable)::Vector{Move}
     end
 
     return line
+end
+
+function sanitize_pv(position::Position, history::Vector{UInt64}, pv::Vector{Move})::Vector{Move}
+    counts = Dict{UInt64, Int}()
+
+    for hist in history
+        counts[hist] = 1 + get(counts, hist, 0)
+    end
+
+    result = Move[]
+
+    pos = position
+
+    moving_color = Int(pos.side)
+
+    for (index, move) in enumerate(pv)
+        if pos.halfmove >= 100
+            break
+        end
+    
+        # Stop if it's already threefold
+        if get(counts, pos.hash, 0) >= 3
+            break
+        end
+    
+        # Stop if position occured once after the PV move.
+        if (get(counts, pos.hash, 0) >= 2) && (index > 1)
+            break
+        end
+
+        child = make_move(pos, move)
+
+        if in_check(child, moving_color)
+            break
+        end
+
+        push!(result, move)
+        counts[child.hash] = 1 + get(counts, child.hash, 0)
+
+        pos = child
+        moving_color = Int(pos.side)
+    end
+
+    return result
 end
 
 function first_legal_move(position::Position)
@@ -596,6 +640,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
 
     killers  = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
     pv_table = PVTable(max(max_depth, MAX_PLY) + 2)
+    root_history = copy(history)
 
     for depth in 1:max_depth
         if context.stop[]
@@ -626,7 +671,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         best_move = move
         best_score = score
         best_depth = depth
-        best_pv = pv_line(pv_table)
+        best_pv = sanitize_pv(position, root_history, pv_line(pv_table))
         first = move
 
         elapsed = (time_ns() - t0) ÷ 1_000_000
@@ -671,25 +716,36 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
             nps = 0
         end
 
-        if isempty(best_pv)
-            final_pv = [best_move]
-        else
-            final_pv = best_pv
-        end
-
+        final_pv = best_pv
         pv_string = join(move_to_uci.(final_pv), " ")
 
-        println(
-            "info " *
-            "depth $best_depth " *
-            "seldepth $(context.seldepth) " *
-            "score $(score_string(best_score)) " *
-            "nodes $(context.nodes) " *
-            "nps $nps " *
-            "hashfull $(tt_hashfull()) " *
-            "time $elapsed " *
-            "pv $pv_string"
-        )
+        if !isempty(final_pv)
+            println(
+                "info " *
+                "depth $best_depth " *
+                "seldepth $(context.seldepth) " *
+                "score $(score_string(best_score)) " *
+                "nodes $(context.nodes) " *
+                "nps $nps " *
+                "hashfull $(tt_hashfull()) " *
+                "time $elapsed " *
+                "pv $pv_string"
+            )
+        else
+            # Skip PV
+            println(
+                "info " *
+                "depth $best_depth " *
+                "seldepth $(context.seldepth) " *
+                "score $(score_string(best_score)) " *
+                "nodes $(context.nodes) " *
+                "nps $nps " *
+                "hashfull $(tt_hashfull()) " *
+                "time $elapsed"
+            )
+
+        end
+
         flush(stdout)
     end
 
