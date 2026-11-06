@@ -3,6 +3,14 @@ const VERSION_STRING = "0.1.0"
 const AUTHOR_STRING = "Andrew Yoo"
 const HASH_STRINGS = ["1", "1", "1048576"]
 const MOVE_OVERHEAD_MS = 100
+const MOVETIME_LATENCY_MS = 10
+const DEFAULT_MAX_DEPTH = 128
+
+struct SearchLimits
+    max_depth::Int
+    budget_ms::Int
+    node_limit::Int
+end
 
 function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
     len = length(tokens)
@@ -71,50 +79,129 @@ function parse_int_options(tokens, name, default=0)
     return default
 end
 
-function compute_budget(position::Position, tokens)::Tuple{Int, Int}
-    max_depth = parse_depth(tokens)
+function parse_go_limits(position::Position, tokens)::SearchLimits
+    max_depth = clamp(parse_int_options(tokens, "depth", DEFAULT_MAX_DEPTH), 1, DEFAULT_MAX_DEPTH)
+    
+    node_limit = max(parse_int_options(tokens, "nodes", 0),0)
+    movetime = max(parse_int_options(tokens, "movetime", 0), 0)
+    infinite = "infinite" in tokens
 
-    movetime = parse_int_options(tokens, "movetime")
+    budget = 0
 
-    if movetime > 0
-        return max(movetime - MOVE_OVERHEAD_MS, 1), max_depth
+    if !infinite
+        if movetime > 0
+            budget = max(movetime - MOVETIME_LATENCY_MS, 1)
+        else
+            wtime = max(parse_int_options(tokens, "wtime"), 0)
+            btime = max(parse_int_options(tokens, "btime"), 0)
+            winc = max(parse_int_options(tokens, "winc"), 0)
+            binc = max(parse_int_options(tokens, "binc"), 0)
+
+            if position.side == WHITE
+                remaining = wtime
+                inc = winc
+            else
+                remaining = btime
+                inc = binc
+            end
+
+            if remaining > 0
+                available = max(remaining - MOVE_OVERHEAD_MS, 0)
+
+                if available > 0
+                    budget = clamp((available ÷ 20) + (inc ÷ 2), 1, available)
+                else
+                    budget = 0
+                end
+            end
+        end
     end
 
-    wtime = parse_int_options(tokens, "wtime")
-    btime = parse_int_options(tokens, "btime")
-    winc  = parse_int_options(tokens, "winc")
-    binc  = parse_int_options(tokens, "binc")
+    return SearchLimits(max_depth, budget, node_limit)
+end
 
-    if position.side == WHITE
-        remaining = wtime
-        inc = winc
+const ACTIVE_SEARCH = Ref{Union{Nothing, SearchContext}}(nothing)
+const SEARCH_TASK = Ref{Union{Nothing, Task}}(nothing)
+
+function is_searching()::Bool
+    task = SEARCH_TASK[]
+    return !isnothing(task) && !istaskdone(task)
+end
+
+function reap_search!()::Nothing
+    task = SEARCH_TASK[]
+
+    if !isnothing(task) && istaskdone(task)
+        SEARCH_TASK[] = nothing
+        ACTIVE_SEARCH[] = nothing
+    end
+    return nothing
+end
+
+function stop_search!(wait_for_finish::Bool=false)::Nothing
+    context = ACTIVE_SEARCH[]
+
+    if !isnothing(context)
+        context.stop[] = true
+    end
+
+    if wait_for_finish
+        task = SEARCH_TASK[]
+
+        if !isnothing(task) && !istaskdone(task)
+            wait(task)
+        end
+
+        reap_search!()
+    end
+    return nothing
+end
+
+function run_search(position::Position, history::Vector{UInt64}, limits::SearchLimits, context::SearchContext)::Nothing
+    try
+        best_move, best_score = search_iterative(position, limits.max_depth, limits.budget_ms, history, context)
+
+        if isnothing(best_move)
+            move_string = "0000"
+        else
+            move_string = move_to_uci(best_move)
+        end
+
+        println("bestmove $move_string")
+    catch error
+        println("info string search error: ", sprint(showerror, error))
+        println("bestmove 0000")
+    finally
+        flush(stdout)
+    end
+end
+
+function start_search(position::Position, history::Vector{UInt64}, limits::SearchLimits)::Task
+    if is_searching()
+        stop_search!(true)
+    end
+    
+    reap_search!()
+
+    context = SearchContext(0, UInt64(0), false, limits.node_limit, 0)
+
+    ACTIVE_SEARCH[] = context
+
+    task = if COOPERATIVE
+        @async run_search(position, history, limits, context)
     else
-        remaining = btime
-        inc = binc
+        Threads.@spawn run_search(position, history, limits, context)
     end
 
-    if remaining > 0
-        available =  max(remaining - MOVE_OVERHEAD_MS, 0)
-        budget = clamp((available ÷ 20) + (inc ÷ 2), 1, available)
+    SEARCH_TASK[] = task
 
-        return budget, max_depth
-    end
-
-    return 0, max_depth
+    return task
 end
 
 function handle_go(position::Position, history::Vector{UInt64}, tokens)
-    budget, depth = compute_budget(position, tokens)
-    best_move, best_score = search_iterative(position, depth, budget, history)
+    limits = parse_go_limits(position, tokens)
 
-    if !isnothing(best_move)
-        best_move_uci = move_to_uci(best_move)
-    else
-        best_move_uci = "0000"
-    end
-
-    println("bestmove $best_move_uci")
-    flush(stdout)
+    return start_search(position, history, limits)
 end
 
 function score_string(score::Int)
@@ -143,6 +230,8 @@ function uci_loop()
             continue
         end
 
+        reap_search!()
+
         tokens = split(line)
         cmd = tokens[1]
 
@@ -158,6 +247,8 @@ function uci_loop()
             flush(stdout)
 
         elseif cmd == "setoption"
+            stop_search!(true)
+
             name_index = findfirst(==("name"), tokens)
             value_index = findfirst(==("value"), tokens)
 
@@ -169,18 +260,23 @@ function uci_loop()
                     tt_resize!(parse(Int, value))
                 end
             end
+
         elseif cmd == "ucinewgame"
+            stop_search!(true)
             position = parse_fen(STARTPOS)
             history = UInt64[position.hash]
             tt_clear!()
         
         elseif cmd == "position"
+            stop_search!(true)
             position, history = parse_position(tokens)
 
         elseif cmd == "go"
             handle_go(position, history, tokens)
 
         elseif cmd == "bench"
+            stop_search!(true)
+
             if length(tokens) >= 2
                 bench(parse(Int, tokens[2]))
             else
@@ -188,9 +284,14 @@ function uci_loop()
             end
 
         elseif cmd == "stop"
+            # Immediately stop the search
+            stop_search!()
 
         elseif cmd == "quit"
+            stop_search!(true)
             break
         end
     end
+
+    stop_search!(true)
 end

@@ -1,15 +1,15 @@
 const MATE = 32000
 
-# Constants from Aspen
-const MAX_HISTORY_SCORE   = 16384
-const HASH_MOVE_SCORE     = 320000
-const QUEEN_PROMOTION     = 170000
+# Random constants from Aspen
+const MAX_HISTORY_SCORE = 16384
+const HASH_MOVE_SCORE = 320000
+const QUEEN_PROMOTION = 170000
 const QUEEN_PROMO_CAPTURE = 180000
-const GOOD_CAPTURES_BASE  = MAX_HISTORY_SCORE * 4
+const GOOD_CAPTURES_BASE = MAX_HISTORY_SCORE * 4
 const KILLER_MOVE_SCORE_0 = MAX_HISTORY_SCORE * 3 + 2
 const KILLER_MOVE_SCORE_1 = MAX_HISTORY_SCORE * 3 + 1
-const BAD_CAPTURES_BASE   = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
-const UNDER_PROMOTIONS    = -100000
+const BAD_CAPTURES_BASE = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
+const UNDER_PROMOTIONS = - 100000
 const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
 
 const MAX_PLY = 64
@@ -29,10 +29,139 @@ const LMR_MIN_DEPTH = 3
 const LMR_MIN_MOVES_PV = 3
 const LMR_MIN_MOVES_NON_PV = 2
 
+const COOPERATIVE = Threads.nthreads() == 1
+
 mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
     stopped::Bool
+    node_limit::Int
+    seldepth::Int
+    stop::Threads.Atomic{Bool}
+end
+
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false))
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false))
+
+@inline function check_limits!(context::SearchContext)::Nothing
+    # Node limit
+    if (context.node_limit > 0) && (context.nodes >= context.node_limit)
+        context.stopped = true
+        return nothing
+    end
+
+    # Time limit and `stop` command
+    if (context.nodes & 2047) == 2047
+        if (context.deadline != 0) && (time_ns() >= context.deadline)
+            context.stopped = true
+        elseif context.stop[]
+            context.stopped = true
+        end
+
+        if COOPERATIVE && ((context.nodes & 4095) == 4095)
+            yield()
+            if context.stop[]
+                context.stopped = true
+            end
+        end
+    end
+    return nothing
+end
+
+struct PVTable
+    moves::Matrix{Move}
+    lengths::Vector{Int}
+end
+
+PVTable(size::Int) = PVTable(Matrix{Move}(undef, size, size), zeros(Int, size))
+
+@inline function clear_pv!(pv::PVTable, ply::Int)::Nothing
+    @inbounds pv.lengths[ply + 1] = 0
+    return nothing
+end
+
+@inline function update_pv!(pv::PVTable, ply::Int, move::Move)::Nothing
+    row = ply + 1
+    child = ply + 2
+    len = @inbounds pv.lengths[child]
+
+    @inbounds pv.moves[row, 1] = move
+
+    @inbounds for i in 1:len
+        pv.moves[row, i + 1] = pv.moves[child, i]
+    end
+
+    @inbounds pv.lengths[row] = len + 1
+
+    return nothing
+end
+
+function pv_line(pv::PVTable)::Vector{Move}
+    len = @inbounds pv.lengths[1]
+    line = Vector{Move}(undef, len)
+
+    @inbounds for i in 1:len
+        line[i] = pv.moves[1, i]
+    end
+
+    return line
+end
+
+function sanitize_pv(position::Position, history::Vector{UInt64}, pv::Vector{Move})::Vector{Move}
+    counts = Dict{UInt64, Int}()
+
+    for hist in history
+        counts[hist] = 1 + get(counts, hist, 0)
+    end
+
+    result = Move[]
+
+    pos = position
+
+    moving_color = Int(pos.side)
+
+    for (index, move) in enumerate(pv)
+        if pos.halfmove >= 100
+            break
+        end
+    
+        # Stop if it's already threefold
+        if get(counts, pos.hash, 0) >= 3
+            break
+        end
+    
+        # Stop if position occured once after the PV move.
+        if (get(counts, pos.hash, 0) >= 2) && (index > 1)
+            break
+        end
+
+        child = make_move(pos, move)
+
+        if in_check(child, moving_color)
+            break
+        end
+
+        push!(result, move)
+        counts[child.hash] = 1 + get(counts, child.hash, 0)
+
+        pos = child
+        moving_color = Int(pos.side)
+    end
+
+    return result
+end
+
+function first_legal_move(position::Position)
+    moving_color = Int(position.side)
+
+    for move in generate_moves(position)
+        child = make_move(position, move)
+        if !in_check(child, moving_color)
+            return move
+        end
+    end
+
+    return nothing
 end
 
 const LMR_TABLE = let
@@ -163,12 +292,32 @@ end
     return moves[i]
 end
 
-function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vector{Move}}, history::Vector{UInt64}, killers::Vector{Tuple{Move, Move}}, root_index::Int, alpha::Int, beta::Int, context::SearchContext, pv::Bool, null_move::Bool)::Int
+function negamax!(
+    position::Position, 
+    depth::Int, 
+    ply::Int, 
+    buffers::Vector{Vector{Move}}, 
+    history::Vector{UInt64}, 
+    killers::Vector{Tuple{Move, Move}}, 
+    root_index::Int, 
+    alpha::Int, 
+    beta::Int, 
+    context::SearchContext, 
+    pv_table::PVTable,
+    pv::Bool, 
+    null_move::Bool,
+)::Int
     context.nodes += 1
 
-    if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
-        context.stopped = true
+    if ply > context.seldepth
+        context.seldepth = ply
     end
+
+    if pv
+        clear_pv!(pv_table, ply)
+    end
+
+    check_limits!(context)
 
     if context.stopped
         return 0
@@ -222,7 +371,7 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
             child = make_null_move(position)
             push!(history, child.hash)
 
-            score = - negamax!(child, search_depth, ply + 1, buffers, history, killers, root_index, - beta, - beta + 1, context, false, true)
+            score = - negamax!(child, search_depth, ply + 1, buffers, history, killers, root_index, - beta, - beta + 1, context, pv_table, false, true)
 
             pop!(history)
 
@@ -283,18 +432,26 @@ function negamax!(position::Position, depth::Int, ply::Int, buffers::Vector{Vect
 
         if legal == 1
             # Full window on first legal move
-            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers,  root_index, - beta, - alpha, context, pv, false)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers,  root_index, - beta, - alpha, context, pv_table, pv, false)
+
+            if !context.stopped && pv && (score > alpha)
+                update_pv!(pv_table, ply, move)
+            end
         else
             # Scout search
-            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, false, false)
+            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
 
             if !context.stopped && (reduction > 0) && (score > alpha)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - alpha - 1, - alpha, context, false, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - alpha - 1, - alpha, context, pv_table, false, false)
             end
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - beta, - alpha, context, pv, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, pv, false)
+
+                if !context.stopped && pv && (score > alpha)
+                    update_pv!(pv_table, ply, move)
+                end
             end
         end
 
@@ -358,11 +515,18 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64}, killers::Vector{Tuple{Move, Move}})
+    pv_table = PVTable(max(depth, MAX_PLY) + 2)
+    return search(position, depth, first_move, context, history, killers, pv_table)
+end
+
+function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64}, killers::Vector{Tuple{Move, Move}}, pv_table::PVTable)
     root_index = length(history)
 
     buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
 
     killers[2] = NO_KILLERS
+
+    clear_pv!(pv_table, 0)
     
     moving_color = Int(position.side)
     
@@ -402,14 +566,22 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         if legal == 1
             # Full window on first legal root move
-            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, true, false)
+            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
+
+            if !context.stopped && (score > alpha)
+                update_pv!(pv_table, 0, move)
+            end
         else
             # Scout search
-            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, false, false)
+            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, true, false)
+                score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
+
+                if !context.stopped && (score > alpha)
+                    update_pv!(pv_table, 0, move)
+                end
             end
         end
 
@@ -445,28 +617,46 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search_iterative(position::Position, max_depth::Int, budget_ms::Int, history::Vector{UInt64}=UInt64[position.hash])
+    context = SearchContext(0, UInt64(0), false)
+    return search_iterative(position, max_depth, budget_ms, history, context)
+end
+
+function search_iterative(position::Position, max_depth::Int, budget_ms::Int, history::Vector{UInt64}, context::SearchContext)
     if budget_ms > 0
         deadline = time_ns() + UInt64(budget_ms) * 1_000_000
     else
         deadline = UInt64(0)
     end
 
-    context = SearchContext(0, UInt64(0), false)  
+    t0 = time_ns()
+
     best_move = nothing
     best_score = 0
+    best_depth = 0
+    best_pv = Move[]
     first = nothing
 
     tt_new_generation!()
 
-    killers = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
+    killers  = fill(NO_KILLERS, max(max_depth, MAX_PLY) + 2)
+    pv_table = PVTable(max(max_depth, MAX_PLY) + 2)
+    root_history = copy(history)
 
     for depth in 1:max_depth
-        t0 = time_ns()
+        if context.stop[]
+            context.stopped = true
+            break
+        end
 
-        move, score = search(position, depth, first, context, history, killers)
-        elapsed = (time_ns() - t0) ÷ 1_000_000
+        context.seldepth = 0
+
+        move, score = search(position, depth, first, context, history, killers, pv_table)
 
         if context.stopped
+            if isnothing(best_move) && !isnothing(move)
+                best_move = move
+                best_score = score
+            end
             break
         end
 
@@ -480,7 +670,11 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
 
         best_move = move
         best_score = score
+        best_depth = depth
+        best_pv = sanitize_pv(position, root_history, pv_line(pv_table))
         first = move
+
+        elapsed = (time_ns() - t0) ÷ 1_000_000
 
         if elapsed > 0
             nps = (context.nodes * 1000) ÷ elapsed
@@ -488,23 +682,84 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
             nps = 0
         end
 
-        println("info depth $depth score $(score_string(score)) time $elapsed nodes $(context.nodes) nps $nps pv $(move_to_uci(move))")
+        pv_string = join(move_to_uci.(best_pv), " ")
+
+        println(
+            "info " *
+            "depth $depth " *
+            "seldepth $(context.seldepth) " *
+            "score $(score_string(score)) " *
+            "nodes $(context.nodes) " *
+            "nps $nps " *
+            "hashfull $(tt_hashfull()) " *
+            "time $elapsed " *
+            "pv $pv_string"
+        )
         flush(stdout)
 
         if (deadline != 0) && (time_ns() >= deadline)
             break
         end
     end
+
+    # Fallback if stopped before depth 1
+    if isnothing(best_move) && context.stopped
+        best_move = first_legal_move(position)
+    end
+
+    if !isnothing(best_move)
+        elapsed = (time_ns() - t0) ÷ 1_000_000
+
+        if elapsed > 0
+            nps = (context.nodes * 1000) ÷ elapsed
+        else
+            nps = 0
+        end
+
+        final_pv = best_pv
+        pv_string = join(move_to_uci.(final_pv), " ")
+
+        if !isempty(final_pv)
+            println(
+                "info " *
+                "depth $best_depth " *
+                "seldepth $(context.seldepth) " *
+                "score $(score_string(best_score)) " *
+                "nodes $(context.nodes) " *
+                "nps $nps " *
+                "hashfull $(tt_hashfull()) " *
+                "time $elapsed " *
+                "pv $pv_string"
+            )
+        else
+            # Skip PV
+            println(
+                "info " *
+                "depth $best_depth " *
+                "seldepth $(context.seldepth) " *
+                "score $(score_string(best_score)) " *
+                "nodes $(context.nodes) " *
+                "nps $nps " *
+                "hashfull $(tt_hashfull()) " *
+                "time $elapsed"
+            )
+
+        end
+
+        flush(stdout)
+    end
+
     return best_move, best_score
 end
 
 function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}, alpha::Int, beta::Int, context::SearchContext)::Int
     context.nodes += 1
 
-    # Check the deadline periodically
-    if (context.deadline != 0) && ((context.nodes & 1023) == 1023) && (time_ns() >= context.deadline)
-        context.stopped  = true
+    if ply > context.seldepth
+        context.seldepth = ply
     end
+
+    check_limits!(context)
 
     if context.stopped
         return 0
