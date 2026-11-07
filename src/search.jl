@@ -38,10 +38,11 @@ mutable struct SearchContext
     node_limit::Int
     seldepth::Int
     stop::Threads.Atomic{Bool}
+    quiet_history::QuietHistory
 end
 
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false))
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false))
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory())
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory())
 
 @inline function check_limits!(context::SearchContext)::Nothing
     # Node limit
@@ -215,7 +216,7 @@ end
     return nothing
 end
 
-function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE, killer2::Move=NO_MOVE)::Int32
+function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE, killer2::Move=NO_MOVE, quiet_history=nothing)::Int32
     move_flag = move.flag
 
     if move_flag == flag.EP
@@ -245,17 +246,21 @@ function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE
         return KILLER_MOVE_SCORE_1
     end
 
-    return 0
+    if isnothing(quiet_history)
+        return Int32(0)
+    end
+
+    return quiet_history_score(quiet_history, Int(position.side), move)
 end
 
-function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing, killers::Tuple{Move, Move}=NO_KILLERS)
+function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing, killers::Tuple{Move, Move}=NO_KILLERS, quiet_history=nothing)
     # Assign every move a move-ordering score
 
     killer1, killer2 = killers
 
     for index in eachindex(moves)
         move = moves[index]
-        score = move_order_score(position, move, killer1, killer2)
+        score = move_order_score(position, move, killer1, killer2, quiet_history)
 
         moves[index] = Move(move.from, move.to, move.flag, score)
     end
@@ -392,7 +397,7 @@ function negamax!(
     moves = buffers[ply + 1]
 
     generate_moves!(moves, position)
-    score_moves!(moves, position, tt_move, killers[ply + 1])
+    score_moves!(moves, position, tt_move, killers[ply + 1], context.quiet_history)
 
     best_score = - (MATE + 1)
     best_move = nothing
@@ -542,7 +547,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
         tt_move = info[1]
     end
 
-    score_moves!(moves, position, tt_move, killers[1])
+    score_moves!(moves, position, tt_move, killers[1], context.quiet_history)
 
     search_bound = MATE + 1
     best_move = nothing
@@ -798,7 +803,7 @@ function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}
         generate_captures!(moves, position)
     end
 
-    score_moves!(moves, position)
+    score_moves!(moves, position, nothing, NO_KILLERS, context.quiet_history)
 
     legal = 0
 
