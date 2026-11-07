@@ -38,10 +38,11 @@ mutable struct SearchContext
     node_limit::Int
     seldepth::Int
     stop::Threads.Atomic{Bool}
+    quiet_history::QuietHistory
 end
 
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false))
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false))
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory())
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory())
 
 @inline function check_limits!(context::SearchContext)::Nothing
     # Node limit
@@ -215,7 +216,7 @@ end
     return nothing
 end
 
-function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE, killer2::Move=NO_MOVE)::Int32
+function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE, killer2::Move=NO_MOVE, quiet_history=nothing)::Int32
     move_flag = move.flag
 
     if move_flag == flag.EP
@@ -245,17 +246,21 @@ function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE
         return KILLER_MOVE_SCORE_1
     end
 
-    return 0
+    if isnothing(quiet_history)
+        return Int32(0)
+    end
+
+    return quiet_history_score(quiet_history, Int(position.side), move)
 end
 
-function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing, killers::Tuple{Move, Move}=NO_KILLERS)
+function score_moves!(moves::Vector{Move}, position::Position, first_move=nothing, killers::Tuple{Move, Move}=NO_KILLERS, quiet_history=nothing)
     # Assign every move a move-ordering score
 
     killer1, killer2 = killers
 
     for index in eachindex(moves)
         move = moves[index]
-        score = move_order_score(position, move, killer1, killer2)
+        score = move_order_score(position, move, killer1, killer2, quiet_history)
 
         moves[index] = Move(move.from, move.to, move.flag, score)
     end
@@ -297,6 +302,7 @@ function negamax!(
     depth::Int, 
     ply::Int, 
     buffers::Vector{Vector{Move}}, 
+    tried_quiet_moves::Vector{Vector{Move}},
     history::Vector{UInt64}, 
     killers::Vector{Tuple{Move, Move}}, 
     root_index::Int, 
@@ -371,7 +377,7 @@ function negamax!(
             child = make_null_move(position)
             push!(history, child.hash)
 
-            score = - negamax!(child, search_depth, ply + 1, buffers, history, killers, root_index, - beta, - beta + 1, context, pv_table, false, true)
+            score = - negamax!(child, search_depth, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - beta + 1, context, pv_table, false, true)
 
             pop!(history)
 
@@ -390,9 +396,11 @@ function negamax!(
     end
 
     moves = buffers[ply + 1]
+    node_quiet_moves = tried_quiet_moves[ply + 1]
+    empty!(node_quiet_moves)
 
     generate_moves!(moves, position)
-    score_moves!(moves, position, tt_move, killers[ply + 1])
+    score_moves!(moves, position, tt_move, killers[ply + 1], context.quiet_history)
 
     best_score = - (MATE + 1)
     best_move = nothing
@@ -418,6 +426,11 @@ function negamax!(
 
         legal += 1
 
+        if is_quiet_move(position, move)
+            push!(node_quiet_moves, move)
+        end
+
+
         # Late move reduction
 
         reduction = 0
@@ -432,22 +445,22 @@ function negamax!(
 
         if legal == 1
             # Full window on first legal move
-            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers,  root_index, - beta, - alpha, context, pv_table, pv, false)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, tried_quiet_moves, history, killers,  root_index, - beta, - alpha, context, pv_table, pv, false)
 
             if !context.stopped && pv && (score > alpha)
                 update_pv!(pv_table, ply, move)
             end
         else
             # Scout search
-            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
+            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
 
             if !context.stopped && (reduction > 0) && (score > alpha)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - alpha - 1, - alpha, context, pv_table, false, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, - alpha - 1, - alpha, context, pv_table, false, false)
             end
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, pv, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - alpha, context, pv_table, pv, false)
 
                 if !context.stopped && pv && (score > alpha)
                     update_pv!(pv_table, ply, move)
@@ -472,6 +485,17 @@ function negamax!(
 
         if alpha >= beta
             if is_quiet_move(position, move)
+                # History heuristic
+                bonus = history_bonus(depth)
+
+                update_quiet_history!(context.quiet_history, Int(position.side), move, bonus)
+
+                for previous in node_quiet_moves
+                    if !same_move(previous, move)
+                        update_quiet_history!(context.quiet_history, Int(position.side), previous, - bonus)
+                    end
+                end
+                
                 update_killers!(killers, ply, move)
             end
             break
@@ -523,6 +547,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     root_index = length(history)
 
     buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
+    tried_quiet_moves = [Move[] for _ in 0:max(depth, MAX_PLY)]
 
     killers[2] = NO_KILLERS
 
@@ -542,7 +567,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
         tt_move = info[1]
     end
 
-    score_moves!(moves, position, tt_move, killers[1])
+    score_moves!(moves, position, tt_move, killers[1], context.quiet_history)
 
     search_bound = MATE + 1
     best_move = nothing
@@ -566,18 +591,18 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         if legal == 1
             # Full window on first legal root move
-            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
+            score = - negamax!(child, depth - 1, 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
 
             if !context.stopped && (score > alpha)
                 update_pv!(pv_table, 0, move)
             end
         else
             # Scout search
-            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
+            score = - negamax!(child, depth - 1, 1, buffers, tried_quiet_moves, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
+                score = - negamax!(child, depth - 1, 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
 
                 if !context.stopped && (score > alpha)
                     update_pv!(pv_table, 0, move)
@@ -798,7 +823,7 @@ function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}
         generate_captures!(moves, position)
     end
 
-    score_moves!(moves, position)
+    score_moves!(moves, position, nothing, NO_KILLERS, context.quiet_history)
 
     legal = 0
 
