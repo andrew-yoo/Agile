@@ -18,9 +18,9 @@ end
 const TTEntry_empty = TTEntry(0, TT_NO_MOVE, 0, 0, 0, 0)
 
 @inline tt_flags(b::UInt8, g::UInt8, pv::Bool) = (b & 0x03) | ((g & 0x1F) << 2) | (UInt8(pv) << 7)
-@inline tt_bound(f::UInt8)      = f & 0x03
+@inline tt_bound(f::UInt8) = f & 0x03
 @inline tt_generation(f::UInt8) = (f >> 2) & 0x1F
-@inline tt_is_pv(f::UInt8)      = (f >> 7) == 0x01
+@inline tt_is_pv(f::UInt8) = (f >> 7) == 0x01
 
 @inline pack_move(m::Move)::UInt16 = (UInt16(m.from) << 10) | (UInt16(m.to) << 4) | UInt16(m.flag)
 @inline unpack_move(p::UInt16)::Move = Move(UInt8((p >> 10) & 0x3F), UInt8((p >> 4) & 0x3F), UInt8(p & 0x07), Int32(0))

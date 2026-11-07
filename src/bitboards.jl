@@ -5,12 +5,12 @@ const FILE_H = 0x8080808080808080
 
 north(bb) = bb << 8
 south(bb) = bb >> 8
-east(bb)  = (bb & ~FILE_H) << 1
-west(bb)  = (bb & ~FILE_A) >> 1
-ne(bb)    = (bb & ~FILE_H) << 9
-nw(bb)    = (bb & ~FILE_A) << 7
-se(bb)    = (bb & ~FILE_H) >> 7
-sw(bb)    = (bb & ~FILE_A) >> 9
+east(bb) = (bb & ~FILE_H) << 1
+west(bb) = (bb & ~FILE_A) >> 1
+ne(bb) = (bb & ~FILE_H) << 9
+nw(bb) = (bb & ~FILE_A) << 7
+se(bb) = (bb & ~FILE_H) >> 7
+sw(bb) = (bb & ~FILE_A) >> 9
 
 @inline function pop_lsb!(bb::Ref{UInt64})
     square = trailing_zeros(bb[])
