@@ -302,6 +302,7 @@ function negamax!(
     depth::Int, 
     ply::Int, 
     buffers::Vector{Vector{Move}}, 
+    tried_quiet_moves::Vector{Vector{Move}},
     history::Vector{UInt64}, 
     killers::Vector{Tuple{Move, Move}}, 
     root_index::Int, 
@@ -376,7 +377,7 @@ function negamax!(
             child = make_null_move(position)
             push!(history, child.hash)
 
-            score = - negamax!(child, search_depth, ply + 1, buffers, history, killers, root_index, - beta, - beta + 1, context, pv_table, false, true)
+            score = - negamax!(child, search_depth, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - beta + 1, context, pv_table, false, true)
 
             pop!(history)
 
@@ -395,6 +396,8 @@ function negamax!(
     end
 
     moves = buffers[ply + 1]
+    node_quiet_moves = tried_quiet_moves[ply + 1]
+    empty!(node_quiet_moves)
 
     generate_moves!(moves, position)
     score_moves!(moves, position, tt_move, killers[ply + 1], context.quiet_history)
@@ -423,6 +426,11 @@ function negamax!(
 
         legal += 1
 
+        if is_quiet_move(position, move)
+            push!(node_quiet_moves, move)
+        end
+
+
         # Late move reduction
 
         reduction = 0
@@ -437,22 +445,22 @@ function negamax!(
 
         if legal == 1
             # Full window on first legal move
-            score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers,  root_index, - beta, - alpha, context, pv_table, pv, false)
+            score = - negamax!(child, depth - 1, ply + 1, buffers, tried_quiet_moves, history, killers,  root_index, - beta, - alpha, context, pv_table, pv, false)
 
             if !context.stopped && pv && (score > alpha)
                 update_pv!(pv_table, ply, move)
             end
         else
             # Scout search
-            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
+            score = - negamax!(child, depth - 1 - reduction, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
 
             if !context.stopped && (reduction > 0) && (score > alpha)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - alpha - 1, - alpha, context, pv_table, false, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, - alpha - 1, - alpha, context, pv_table, false, false)
             end
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, ply + 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, pv, false)
+                score = - negamax!(child, depth - 1, ply + 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - alpha, context, pv_table, pv, false)
 
                 if !context.stopped && pv && (score > alpha)
                     update_pv!(pv_table, ply, move)
@@ -477,6 +485,17 @@ function negamax!(
 
         if alpha >= beta
             if is_quiet_move(position, move)
+                # History heuristic
+                bonus = history_bonus(depth)
+
+                update_quiet_history!(context.quiet_history, Int(position.side), move, bonus)
+
+                for previous in node_quiet_moves
+                    if !same_move(previous, move)
+                        update_quiet_history!(context.quiet_history, Int(position.side), previous, - bonus)
+                    end
+                end
+                
                 update_killers!(killers, ply, move)
             end
             break
@@ -528,6 +547,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     root_index = length(history)
 
     buffers = [Move[] for _ in 0:max(depth, MAX_PLY)]
+    tried_quiet_moves = [Move[] for _ in 0:max(depth, MAX_PLY)]
 
     killers[2] = NO_KILLERS
 
@@ -571,18 +591,18 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         if legal == 1
             # Full window on first legal root move
-            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
+            score = - negamax!(child, depth - 1, 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
 
             if !context.stopped && (score > alpha)
                 update_pv!(pv_table, 0, move)
             end
         else
             # Scout search
-            score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
+            score = - negamax!(child, depth - 1, 1, buffers, tried_quiet_moves, history, killers, root_index, -alpha - 1, - alpha, context, pv_table, false, false)
 
             # Re-search full window if alpha is raised
             if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, 1, buffers, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
+                score = - negamax!(child, depth - 1, 1, buffers, tried_quiet_moves, history, killers, root_index, - beta, - alpha, context, pv_table, true, false)
 
                 if !context.stopped && (score > alpha)
                     update_pv!(pv_table, 0, move)
