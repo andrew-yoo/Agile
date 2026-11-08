@@ -4,6 +4,7 @@ using StaticArrays
 
 include("types.jl")
 include("bitboards.jl")
+include("rng.jl")
 include("zobrist.jl")
 include("attacks.jl")
 include("fen.jl")
