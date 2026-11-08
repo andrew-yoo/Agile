@@ -1,7 +1,7 @@
 const SEE_PIECE_VALUES = (88, 309, 331, 494, 980, 0)
 
-@inline function see_value(piece::Int)::Int
-    return @inbounds SEE_PIECE_VALUES[piece]
+@inline function see_value(piece::Integer)::Int
+    return @inbounds SEE_PIECE_VALUES[Int(piece)]
 end
 
 @inline function attackers_to(position::Position, square::Int, occupancy::UInt64)::UInt64
@@ -26,7 +26,7 @@ end
     if move.flag == flag.CASTLE
         return 0
     elseif move.flag == flag.EP
-        return SEE_PIECE_VALUES[PAWN]
+        return see_value(PAWN)
     end
 
     victim = Int(@inbounds(position.mailbox[move.to + 1]))
@@ -34,11 +34,11 @@ end
     if victim == EMPTY
         value = 0
     else
-        value = SEE_PIECE_VALUES[victim]
+        value = see_value(victim)
     end
 
     if flag.PROMO_N <= Int(move.flag) <= flag.PROMO_Q
-        value += SEE_PIECE_VALUES[Int(move.flag)] - SEE_PIECE_VALUES[PAWN] # Promoting loses the pawn
+        value += see_value(Int(move.flag)) - see_value(PAWN) # Promoting loses the pawn
     end
 
     return value
@@ -66,7 +66,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         next_piece = Int(@inbounds(position.mailbox[from + 1]))
     end
 
-    exchange_balance = SEE_PIECE_VALUES[next_piece] - exchange_balance
+    exchange_balance = see_value(next_piece) - exchange_balance
     
     # If the balance is ≤ 0, don't need to consider more recaptures
     if exchange_balance <= 0
@@ -121,7 +121,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         attacker_bit = attackers_moving & bitboards[PAWN]
 
         if attacker_bit != 0
-            exchange_balance = SEE_PIECE_VALUES[PAWN] - exchange_balance
+            exchange_balance = see_value(PAWN) - exchange_balance
 
             if exchange_balance < result
                 break
@@ -138,7 +138,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         attacker_bit = attackers_moving & bitboards[KNIGHT]
 
         if attacker_bit != 0
-            exchange_balance = SEE_PIECE_VALUES[KNIGHT] - exchange_balance
+            exchange_balance = see_value(KNIGHT) - exchange_balance
 
             if exchange_balance < result
                 break
@@ -153,7 +153,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         attacker_bit = attackers_moving & bitboards[BISHOP]
 
         if attacker_bit != 0
-            exchange_balance = SEE_PIECE_VALUES[BISHOP] - exchange_balance
+            exchange_balance = see_value(BISHOP) - exchange_balance
 
             if exchange_balance < result
                 break
@@ -170,7 +170,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         attacker_bit = attackers_moving & bitboards[ROOK]
 
         if attacker_bit != 0
-            exchange_balance = SEE_PIECE_VALUES[ROOK] - exchange_balance
+            exchange_balance = see_value(ROOK) - exchange_balance
 
             if exchange_balance < result
                 break
@@ -187,7 +187,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         attacker_bit = attackers_moving & bitboards[QUEEN]
 
         if attacker_bit != 0
-            exchange_balance = SEE_PIECE_VALUES[QUEEN] - exchange_balance
+            exchange_balance = see_value(QUEEN) - exchange_balance
 
             if exchange_balance < result
                 break

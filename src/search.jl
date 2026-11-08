@@ -8,9 +8,8 @@ const QUEEN_PROMO_CAPTURE = 180000
 const GOOD_CAPTURES_BASE = MAX_HISTORY_SCORE * 4
 const KILLER_MOVE_SCORE_0 = MAX_HISTORY_SCORE * 3 + 2
 const KILLER_MOVE_SCORE_1 = MAX_HISTORY_SCORE * 3 + 1
-const BAD_CAPTURES_BASE = MAX_HISTORY_SCORE - MAX_HISTORY_SCORE ÷ 4
+const BAD_CAPTURES_BASE = - 20000
 const UNDER_PROMOTIONS = - 100000
-const AVERAGE_PIECE_SCORE = (88, 309, 331, 494, 980, 0)
 
 const MAX_PLY = 64
 
@@ -237,7 +236,17 @@ function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE
 
     elseif victim != EMPTY
         attacker = Int(position.mailbox[move.from + 1])
-        return GOOD_CAPTURES_BASE + AVERAGE_PIECE_SCORE[victim] - AVERAGE_PIECE_SCORE[attacker]
+
+        # SEE
+        is_good_capture = (see_value(victim) >= see_value(attacker)) || see_ge(position, move, 0)
+
+        if is_good_capture
+            base = GOOD_CAPTURES_BASE
+        else
+            base = BAD_CAPTURES_BASE
+        end
+
+        return base + see_value(victim) - see_value(attacker)
     end
 
     if same_move(move, killer1)
