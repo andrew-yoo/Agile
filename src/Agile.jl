@@ -18,6 +18,7 @@ include("history.jl")
 include("search.jl")
 include("moveio.jl")
 include("bench.jl")
+include("datagen.jl")
 include("uci.jl")
 
 function julia_main()::Int32

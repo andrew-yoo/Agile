@@ -369,6 +369,7 @@ end
     elseif move.flag == flag.CASTLE
         # promo empty, type 2
         vf_flag = UInt16(0x8000)
+        to = UInt16(castle_rook_to(Int(move.to)))
 
     elseif move.flag == flag.PROMO_N
         # promo 0, type 3
@@ -392,3 +393,126 @@ end
 
     return from | (to << 6) | vf_flag
 end
+
+@inline function piece_nibble(position::Position, square::Int, piece::Int, color::Int)::UInt8
+    piece_type = UInt8(piece - 1)
+
+    if piece == ROOK
+        if ((square == 0) && ((position.castling & CASTLE_WQ) != 0)) || ((square == 7) && ((position.castling & CASTLE_WK) != 0)) || ((square == 56) && ((position.castling & CASTLE_BQ) != 0)) || ((square == 63) && ((position.castling & CASTLE_BK) != 0))
+            piece_type = 0x06
+        end
+    end
+
+    if color == WHITE
+        return piece_type
+    else
+        return piece_type | 0x08
+    end
+end
+
+function encode_vf_header(position::Position, score::Int16, result::UInt8)::Vector{UInt8}
+    bitboards = position.bitboards
+    occupancy = bitboards[WHITE_OCCUPANCY] | bitboards[BLACK_OCCUPANCY]
+
+    pieces = UInt128(0)
+    index = 0
+    occ = occupancy
+
+    while occ != 0
+        square = trailing_zeros(occ)
+        occ &= occ - UInt64(1)
+
+        piece = Int(position.mailbox[square + 1])
+        
+        if bitboards[WHITE_OCCUPANCY] & bit(square) != 0
+            color = Int(WHITE)
+        else
+            color = Int(BLACK)
+        end
+
+        nibble = piece_nibble(position, square, piece, color)
+
+        pieces |= UInt128(nibble) << (4 * index)
+
+        index += 1
+    end
+
+    if position.ep == NO_SQUARE
+        ep = 0x40
+    else
+        ep = Int(position.ep)
+    end
+
+    if position.side == WHITE
+        moving_color = 0x00
+    else
+        moving_color = 0x80
+    end
+
+    io = IOBuffer()
+    write_le_byte(io, occupancy)
+    write_le_byte(io, pieces)
+    write(io, UInt8(ep | moving_color))
+    write(io, UInt8(min(Int(position.halfmove), 255)))
+    write_le_byte(io, UInt16(min(Int(position.fullmove), 65535)))
+    write_le_i16(io, score)
+    write(io, result)
+    write(io, 0x00)
+
+    return take!(io)
+end
+
+function encode_vf_game(game::DatagenGame)::Vector{UInt8}
+    io = IOBuffer()
+
+    write(io, encode_vf_header(game.starting_position, game.starting_score, game.result))
+
+    for move in game.moves
+        write_le_byte(io, encode_vf_move(move.move_data))
+
+        write_le_i16(io, move.eval_score)
+    end
+
+    # Four zeroed bytes to signal termination
+    for _ in 1:4
+        write(io, UInt8(0))
+    end
+
+    return take!(io)
+end
+
+function datagen(config::DatagenConfig)::Nothing
+    rng = SplitMix64(config.seed)
+
+    println(stderr, "seed: $(config.seed)")
+    println(stderr, "output: $(config.output)")
+
+    io = open(config.output, "w")
+    total_games, total_positions = 0, 0
+
+    try
+        while total_games < config.games
+            game = play_datagen_game(config, rng)
+
+            if isnothing(game)
+                continue
+            end
+
+            write(io, encode_vf_game(game))
+            flush(io)
+
+            total_games += 1
+            total_positions += length(game.moves)
+
+            if (total_games % 10 == 0) || (total_games == config.games)
+                println(stderr, "$(total_games) / $(config.games) games, $(total_positions) positions")
+            end 
+        end
+    finally
+        flush(io)
+        close(io)
+    end
+
+    return nothing
+end
+
