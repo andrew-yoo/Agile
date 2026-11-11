@@ -150,7 +150,7 @@ function random_legal_move(position::Position, rng::SplitMix64)::Union{Move, Not
     return moves[rand_index!(rng, length(moves))]
 end
 
-function fixed_nodes(position::Position, history::Vector{UInt64}, soft_nodes::Int, max_depth::Int)::Union{Tuple{Move, Int}, Nothing}
+function fixed_nodes(position::Position, history::Vector{UInt64}, soft_nodes::Int, max_depth::Int)
     context = SearchContext(0, UInt64(0), false, 0, 0)
 
     context.silent = true
@@ -211,7 +211,7 @@ function build_opening(config::DatagenConfig, rng::SplitMix64)
     error("1024 datagen attempts exceeded")
 end
 
-function game(config::DatagenConfig, rng::SplitMix64)::Union{DatagenGame, Nothing}
+function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{DatagenGame, Nothing}
     position, history, score = build_opening(config, rng)
 
     tt_clear!()
@@ -222,7 +222,7 @@ function game(config::DatagenConfig, rng::SplitMix64)::Union{DatagenGame, Nothin
     moves = DatagenMove[]
     result = GameResult.ONGOING
 
-    winning_counts = (0, 0)
+    winning_counts = [0, 0]
     equal_count = 0
     ply = 0
 
@@ -237,7 +237,7 @@ function game(config::DatagenConfig, rng::SplitMix64)::Union{DatagenGame, Nothin
                 if moving_color == WHITE
                     result = GameResult.BLACK_WIN
                 else
-                    result = GameResult.WHITE_WIN_win
+                    result = GameResult.WHITE_WIN
                 end
             end
 
@@ -285,7 +285,7 @@ function game(config::DatagenConfig, rng::SplitMix64)::Union{DatagenGame, Nothin
 
             if abs(white_winnning_count) >= config.win_adj_count
                 if white_winnning_count > 0
-                    result = GameResult.WHITE_WIN_win
+                    result = GameResult.WHITE_WIN
                 else
                     result = GameResult.BLACK_WIN
                 end
@@ -293,7 +293,7 @@ function game(config::DatagenConfig, rng::SplitMix64)::Union{DatagenGame, Nothin
                 break
             end
         else
-            winning_counts = (0, 0)
+            winning_counts = [0, 0]
         end 
 
         # Adjudicate draws
