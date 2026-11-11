@@ -283,8 +283,8 @@ function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{Datage
                 winning_counts[2] += 1
             end
 
-            if abs(white_winnning_count) >= config.win_adj_count
-                if white_winnning_count > 0
+            if maximum(winning_counts) >= config.win_adj_count
+                if winning_counts[1] > 0
                     result = GameResult.WHITE_WIN
                 else
                     result = GameResult.BLACK_WIN
@@ -318,4 +318,77 @@ function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{Datage
     end
 
     return DatagenGame(starting_position, clamp_score(starting_score), moves, result)
+end
+
+# Viriformat: https://github.com/cosmobobak/viriformat
+
+@inline function write_le_byte(io::IO, n::UInt16)
+    write(io, UInt8(n & 0xff))
+    write(io, UInt8((n >> 8) & 0xff))
+end
+
+@inline function write_le_byte(io::IO, n::UInt64)
+    for i in 0:8:56
+        write(io, UInt8((n >> i) & 0xff))
+    end
+end
+
+@inline function write_le_byte(io::IO, n::UInt128)
+    for i in 0:8:120
+        write(io, UInt8((n >> i) & 0xff))
+    end
+end
+
+@inline function write_le_i16(io::IO, n::Int16)
+    write_le_byte(io, reinterpret(UInt16, n))
+end
+
+@inline function castle_rook_to(king_to::Int)::Int
+    # "Castling moves are represented as king-takes-rook; a classical chess kingside castling would be represented as "E1 to H1". This is done to support Chess960."
+
+    if king_to == 6 # White O-O
+        return 7
+    elseif king_to == 2 # White O-O-O
+        return 0
+    elseif king_to == 62 # Black O-O
+        return 63
+    elseif king_to == 58 # Black O-O-O
+        return 56
+    else
+        error("invalid castling king square")
+    end
+end
+
+@inline function encode_vf_move(move::Move)::UInt16
+    from, to = UInt16(move.from), UInt16(move.to)
+    
+    if move.flag == flag.EP
+        # promo empty, type 1
+        vf_flag = UInt16(0x4000)
+
+    elseif move.flag == flag.CASTLE
+        # promo empty, type 2
+        vf_flag = UInt16(0x8000)
+
+    elseif move.flag == flag.PROMO_N
+        # promo 0, type 3
+        vf_flag = UInt16(0xC000)
+
+    elseif move.flag == flag.PROMO_B
+        # promo 1, type 3
+        vf_flag = UInt16(0xD000)
+
+    elseif move.flag == flag.PROMO_R
+        # promo 2, type 3
+        vf_flag = UInt16(0xE000)
+
+    elseif move.flag == flag.PROMO_Q
+        # promo 3, type 3
+        vf_flag = UInt16(0xF000)
+
+    else
+        vf_flag = UInt16(0)
+    end
+
+    return from | (to << 6) | vf_flag
 end
