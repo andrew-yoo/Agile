@@ -20,8 +20,8 @@
 
     max_depth::Int = 128
     max_plies::Int = 512
-    seed::UInt64 = UInt64(time())
-    output::String = "datagen $(UInt64(time())).vf"
+    seed::UInt64 = UInt64(floor(time()))
+    output::String = "datagen $(UInt64(floor(time()))).vf"
 end
 
 module GameResult

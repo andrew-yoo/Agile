@@ -707,10 +707,10 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         best_move = move
         best_score = score
         best_depth = depth
+        first = move
 
         if !context.silent
             best_pv = sanitize_pv(position, root_history, pv_line(pv_table))
-            first = move
 
             elapsed = (time_ns() - t0) ÷ 1_000_000
 
