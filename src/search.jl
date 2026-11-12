@@ -38,10 +38,12 @@ mutable struct SearchContext
     seldepth::Int
     stop::Threads.Atomic{Bool}
     quiet_history::QuietHistory
+    soft_node_limit::Int
+    silent::Bool
 end
 
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory())
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory())
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory(), 0,false)
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory(), 0, false)
 
 @inline function check_limits!(context::SearchContext)::Nothing
     # Node limit
@@ -705,31 +707,39 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         best_move = move
         best_score = score
         best_depth = depth
-        best_pv = sanitize_pv(position, root_history, pv_line(pv_table))
         first = move
 
-        elapsed = (time_ns() - t0) ÷ 1_000_000
+        if !context.silent
+            best_pv = sanitize_pv(position, root_history, pv_line(pv_table))
 
-        if elapsed > 0
-            nps = (context.nodes * 1000) ÷ elapsed
-        else
-            nps = 0
+            elapsed = (time_ns() - t0) ÷ 1_000_000
+
+            if elapsed > 0
+                nps = (context.nodes * 1000) ÷ elapsed
+            else
+                nps = 0
+            end
+
+            pv_string = join(move_to_uci.(best_pv), " ")
+
+            println(
+                "info " *
+                "depth $depth " *
+                "seldepth $(context.seldepth) " *
+                "score $(score_string(score)) " *
+                "nodes $(context.nodes) " *
+                "nps $nps " *
+                "hashfull $(tt_hashfull()) " *
+                "time $elapsed " *
+                "pv $pv_string"
+            )
+            flush(stdout)
         end
 
-        pv_string = join(move_to_uci.(best_pv), " ")
-
-        println(
-            "info " *
-            "depth $depth " *
-            "seldepth $(context.seldepth) " *
-            "score $(score_string(score)) " *
-            "nodes $(context.nodes) " *
-            "nps $nps " *
-            "hashfull $(tt_hashfull()) " *
-            "time $elapsed " *
-            "pv $pv_string"
-        )
-        flush(stdout)
+        # Soft node limit
+        if (context.soft_node_limit > 0) && (context.nodes >= context.soft_node_limit)
+            break
+        end
 
         if (deadline != 0) && (time_ns() >= deadline)
             break
@@ -741,7 +751,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         best_move = first_legal_move(position)
     end
 
-    if !isnothing(best_move)
+    if !isnothing(best_move) && !context.silent
         elapsed = (time_ns() - t0) ÷ 1_000_000
 
         if elapsed > 0

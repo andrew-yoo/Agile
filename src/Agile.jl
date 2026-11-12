@@ -4,6 +4,7 @@ using StaticArrays
 
 include("types.jl")
 include("bitboards.jl")
+include("rng.jl")
 include("zobrist.jl")
 include("attacks.jl")
 include("fen.jl")
@@ -17,6 +18,7 @@ include("history.jl")
 include("search.jl")
 include("moveio.jl")
 include("bench.jl")
+include("datagen.jl")
 include("uci.jl")
 
 function julia_main()::Int32

@@ -282,6 +282,10 @@ function uci_loop()
             else
                 bench()
             end
+        
+        elseif cmd == "datagen"
+            stop_search!(true)
+            datagen(parse_datagen_args(tokens[2:end]))
 
         elseif cmd == "stop"
             # Immediately stop the search
