@@ -21,7 +21,7 @@
     max_depth::Int = 128
     max_plies::Int = 512
     seed::UInt64 = UInt64(floor(time()))
-    output::String = "datagen $(UInt64(floor(time()))).vf"
+    output::String = "datagen_$(UInt64(floor(time()))).vf"
 end
 
 module GameResult
@@ -482,10 +482,13 @@ function encode_vf_game(game::DatagenGame)::Vector{UInt8}
 end
 
 function datagen(config::DatagenConfig)::Nothing
+    t0 = time_ns()
+
     rng = SplitMix64(config.seed)
 
+    println(stderr, "\nAGILE DATAGEN MODE\n")
     println(stderr, "seed: $(config.seed)")
-    println(stderr, "output: $(config.output)")
+    println(stderr, "output file: $(config.output)\n")
 
     io = open(config.output, "w")
     total_games, total_positions = 0, 0
@@ -504,9 +507,17 @@ function datagen(config::DatagenConfig)::Nothing
             total_games += 1
             total_positions += length(game.moves)
 
-            if (total_games % 10 == 0) || (total_games == config.games)
-                println(stderr, "$(total_games) / $(config.games) games, $(total_positions) positions")
-            end 
+            if (total_games % 1000 == 0) || (total_games == config.games)
+                elapsed_time = time_ns() - t0
+                pos_per_sec = round(Int, total_positions * 1_000_000_000 / elapsed_time)
+                avg_positions = total_positions ÷ total_games
+
+                print(stderr, "$(total_games) / $(config.games) games, ")
+                print(stderr, "$(total_positions) pos, ")
+                print(stderr, "$(round(Int, elapsed_time / 1_000_000_000)) sec, ")
+                print(stderr, "$(pos_per_sec) pos/sec, ")
+                println(stderr, "$(avg_positions) pos/game")
+            end
         end
     finally
         flush(io)
