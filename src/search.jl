@@ -565,7 +565,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
     killers[2] = NO_KILLERS
 
-    nnue_prep!(position)
+    nnue_prep!(position, context)
 
     clear_pv!(pv_table, 0)
     
@@ -603,6 +603,8 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 
         legal += 1
 
+        nnue_add!(position, context, move)
+
         push!(history, child.hash)
 
         if legal == 1
@@ -625,6 +627,8 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
                 end
             end
         end
+
+        nnue_remove!(position, context, move)
 
         pop!(history)
 
@@ -888,7 +892,7 @@ end
 
 @inline function nnue_prep!(position::Position, context::SearchContext)::Nothing
     if NNUE_ENABLED[]
-        net = NNUE_NETWORK
+        net = NNUE_NETWORK[]
 
         if !isnothing(net)
             nnue_rebuild!(context.accumulator, position, net)
@@ -900,7 +904,7 @@ end
 
 @inline function nnue_add!(position::Position, context::SearchContext, move::Move)::Nothing
     if NNUE_ENABLED[]
-        net = NNUE_NETWORK
+        net = NNUE_NETWORK[]
 
         if !isnothing(net)
             nnue_move!(context.accumulator, position, net, move, 1)
@@ -912,7 +916,7 @@ end
 
 @inline function nnue_remove!(position::Position, context::SearchContext, move::Move)::Nothing
     if NNUE_ENABLED[]
-        net = NNUE_NETWORK
+        net = NNUE_NETWORK[]
 
         if !isnothing(net)
             nnue_move!(context.accumulator, position, net, move, - 1)
