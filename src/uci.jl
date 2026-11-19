@@ -239,6 +239,7 @@ function uci_loop()
             println("id name $ENGINE_STRING $VERSION_STRING")
             println("id author $AUTHOR_STRING")
             println("option name Hash type spin default $(HASH_STRINGS[1]) min $(HASH_STRINGS[2]) max $(HASH_STRINGS[3])")
+            println("option name NetFile type string default net.agile")
             println("uciok")
             flush(stdout)
 
@@ -254,10 +255,23 @@ function uci_loop()
 
             if !isnothing(name_index) && !isnothing(value_index) && (value_index > name_index)
                 name = join(tokens[name_index + 1 : value_index - 1], " ")
-                value = tokens[value_index + 1]
+                value = join(tokens[value_index + 1 : end], " ")
 
                 if name == "Hash"
                     tt_resize!(parse(Int, value))
+
+                elseif name == "NetFile"
+                    if isempty(value)
+                        NNUE_NETWORK[] = nothing
+                        NNUE_ENABLED[] = false
+                        println("info string NNUE disabled")
+                    else
+                        try 
+                            load_net!(value)
+                        catch
+                            println("info string NNUE loading failed")
+                        end
+                    end
                 end
             end
 
