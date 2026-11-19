@@ -40,10 +40,11 @@ mutable struct SearchContext
     quiet_history::QuietHistory
     soft_node_limit::Int
     silent::Bool
+    accumulator::Accumulator
 end
 
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory(), 0,false)
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory(), 0, false)
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory(), 0,false, Accumulator())
+SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory(), 0, false, Accumulator())
 
 @inline function check_limits!(context::SearchContext)::Nothing
     # Node limit
@@ -369,7 +370,7 @@ function negamax!(
     in_check_now = in_check(position, moving_color)
 
     if !pv && !in_check_now
-        eval = evaluate(position)
+        eval = evaluate(position, context.accumulator)
 
         # Reverse futility pruning
         margin = RFP_MARGIN_MULTIPLIER * depth + RFP_MARGIN_BASE
@@ -441,6 +442,7 @@ function negamax!(
             push!(node_quiet_moves, move)
         end
 
+        nnue_add!(position, context, move)
 
         # Late move reduction
 
@@ -479,6 +481,7 @@ function negamax!(
             end
         end
 
+        nnue_remove!(position, context, move)
         pop!(history)
 
         if context.stopped
@@ -561,6 +564,8 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
     tried_quiet_moves = [Move[] for _ in 0:max(depth, MAX_PLY)]
 
     killers[2] = NO_KILLERS
+
+    nnue_prep!(position)
 
     clear_pv!(pv_table, 0)
     
@@ -815,7 +820,7 @@ function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}
     end
 
     if ply >= MAX_PLY
-        return evaluate(position)
+        return evaluate(position, context.accumulator)
     end
 
     moving_color = Int(position.side)
@@ -828,7 +833,7 @@ function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}
         best_score = - (MATE + 1)
     else
         # Static eval is stand pat, search only tactical moves
-        stand_pat = evaluate(position)
+        stand_pat = evaluate(position, context.accumulator)
         
         if stand_pat >= beta
             return stand_pat
@@ -857,7 +862,11 @@ function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}
 
         legal += 1
 
+        nnue_add!(position, context, move)
+
         score = -quiescence!(child, ply + 1, buffers, -beta, -alpha, context)
+
+        nnue_remove!(position, context, move)
 
         if context.stopped
             return 0
@@ -875,4 +884,40 @@ function quiescence!(position::Position, ply::Int, buffers::Vector{Vector{Move}}
     end
 
     return best_score
+end
+
+@inline function nnue_prep!(position::Position, context::SearchContext)::Nothing
+    if NNUE_ENABLED[]
+        net = NNUE_NETWORK
+
+        if !isnothing(net)
+            nnue_rebuild!(context.accumulator, position, net)
+        end
+    end
+
+    return nothing
+end
+
+@inline function nnue_add!(position::Position, context::SearchContext, move::Move)::Nothing
+    if NNUE_ENABLED[]
+        net = NNUE_NETWORK
+
+        if !isnothing(net)
+            nnue_move!(context.accumulator, position, net, move, 1)
+        end
+    end
+
+    return nothing
+end
+
+@inline function nnue_remove!(position::Position, context::SearchContext, move::Move)::Nothing
+    if NNUE_ENABLED[]
+        net = NNUE_NETWORK
+
+        if !isnothing(net)
+            nnue_move!(context.accumulator, position, net, move, - 1)
+        end
+    end
+
+    return nothing
 end
