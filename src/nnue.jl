@@ -83,6 +83,8 @@ function read_nnue(file_path::String)::NNUE
 end
 
 @inline function calculate_index(piece::Int, color::Int, square::Int, perspective::Int)::Int
+    # Returns 0-based indices, aligned with Bullet and beans.bin debug: https://github.com/Kirill020708/NNUE-guide/blob/main/Debugging%20data/Basic%20NNUE%20debugging%20data.md
+
     if color == perspective
         index = piece - 1
     else
@@ -98,8 +100,8 @@ end
 end
 
 function nnue_update_piece!(accumulator::Accumulator, net::NNUE, piece::Int, color::Int, square::Int, sign::Int)::Nothing
-    white_feat = calculate_index(piece, color, square, Int(WHITE))
-    black_feat = calculate_index(piece, color, square, Int(BLACK))
+    white_feat = calculate_index(piece, color, square, Int(WHITE)) + 1
+    black_feat = calculate_index(piece, color, square, Int(BLACK)) + 1
 
     if sign > 0
         @inbounds @simd for i in 1:net.hidden_layer
