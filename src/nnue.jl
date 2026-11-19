@@ -18,6 +18,9 @@ end
 
 Accumulator() = Accumulator(Int16[], Int16[], false)
 
+const NNUE_NETWORK = Ref{Union{Nothing, NNUE}}(nothing)
+const NNUE_ENABLED = Ref{Bool}(false)
+
 function infer_hidden(file_size::Int)::Int
     for n in 1:1024
         raw = 2 * (771 * n + 1)
@@ -266,4 +269,36 @@ function evaluate_nnue(position::Position, accumulator::Accumulator, net::NNUE):
     score = (s ÷ NNUE_QA) + Int64(net.b1)
 
     return Int((score * NNUE_SCALE) ÷ (NNUE_QA * NNUE_QB))
+end
+
+function load_net!(path::String)::NNUE
+    net = read_nnue(path)
+    
+    NNUE_NETWORK[] = net
+    NNUE_ENABLED[] = true
+
+    return net
+end
+
+function load_default_net!()::Bool
+    root = normpath(joinpath(@__DIR__, ".."))
+    defaults = [joinpath(root, "net.agile"), joinpath(root, "agile.net")]
+    
+    for path in defaults
+        if !isfile(path)
+            continue
+        end
+
+        try load_net!(path)
+            return true
+        catch
+        end
+    end
+
+    return false
+end
+
+function __init__()::Nothing
+    load_default_net!()
+    return nothing
 end
