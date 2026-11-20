@@ -2,6 +2,9 @@ const NNUE_QA = 255
 const NNUE_QB = 64
 const NNUE_SCALE = 400
 
+# Mate is 32000
+const MAX_STATIC_EVAL = 25000
+
 struct NNUE
     hidden_layer::Int
     w0::Matrix{Int16}
@@ -270,7 +273,7 @@ function evaluate_nnue(position::Position, accumulator::Accumulator, net::NNUE):
 
     score = (s ÷ NNUE_QA) + Int64(net.b1)
 
-    return Int((score * NNUE_SCALE) ÷ (NNUE_QA * NNUE_QB))
+    return clamp(Int((score * NNUE_SCALE) ÷ (NNUE_QA * NNUE_QB)), - MAX_STATIC_EVAL, MAX_STATIC_EVAL)
 end
 
 function extension_files(directory::String, extension::String="agile")::Vector{String}

@@ -92,8 +92,9 @@ function tt_store!(key::UInt64, move::Union{Nothing,Move}, score::Int, static_ev
     end
 
     if entry.depth < depth || tt_generation(entry.flags) != TT.generation
-        @inbounds TT.entries[index] = TTEntry(key, packed, Int16(adjusted),
-            Int16(static_eval), UInt8(depth), tt_flags(bound, TT.generation, is_pv))
+        safe_score = Int16(clamp(adjusted, - 32767, 32767))
+        safe_eval = Int16(clamp(static_eval, - 32767, 32767))
+        @inbounds TT.entries[index] = TTEntry(key, packed, safe_score, safe_eval, UInt8(depth), tt_flags(bound, TT.generation, is_pv))
     end
 end
 
