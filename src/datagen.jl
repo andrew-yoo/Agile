@@ -47,7 +47,7 @@ end
     return Int16(clamp(score, -32000, 32000))
 end
 
-@inline function true_false(string::String)::Bool
+@inline function true_false(string::AbstractString)::Bool
     if string == "true"
         return true
     elseif string == "false"
