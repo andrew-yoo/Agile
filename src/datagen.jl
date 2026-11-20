@@ -507,7 +507,7 @@ function datagen(config::DatagenConfig)::Nothing
             total_games += 1
             total_positions += length(game.moves)
 
-            if (total_games % 1000 == 0) || (total_games == config.games)
+            if (total_games % 100 == 0) || (total_games == config.games)
                 elapsed_time = time_ns() - t0
                 pos_per_sec = round(Int, total_positions * 1_000_000_000 / elapsed_time)
                 avg_positions = total_positions ÷ total_games
