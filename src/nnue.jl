@@ -26,7 +26,7 @@ function infer_hidden(file_size::Int)::Int
         raw = 2 * (771 * n + 1)
         padded = ((raw + 63) ÷ 64) * 64
 
-        if file_size == padded
+        if file_size == padded || file_size == raw
             return n
         end
 
@@ -273,18 +273,73 @@ function evaluate_nnue(position::Position, accumulator::Accumulator, net::NNUE):
     return Int((score * NNUE_SCALE) ÷ (NNUE_QA * NNUE_QB))
 end
 
+function extension_files(directory::String, extension::String="agile")::Vector{String}
+    if !isdir(directory)
+        return String[]
+    end
+
+    files = String[]
+
+    for name in readdir(directory)
+        if !endswith(lowercase(name), ".$extension")
+            continue
+        end
+
+        file_path = joinpath(directory, name)
+
+        if isfile(file_path)
+            push!(files, file_path)
+        end
+    end
+
+    return sort(files)
+end
+
+function default_net_locations()::Vector{String}
+    possible = String[]
+
+    # AOT Compiled
+    push!(possible, dirname(Sys.BINDIR))
+    push!(possible, Sys.BINDIR)
+
+    # Julia JIT Compiler
+    push!(possible, normpath(joinpath(@__DIR__, "..")))
+    push!(possible, pwd())
+   
+    try
+        push!(possible, dirname(abspath(Base.PROGRAM_FILE)))
+    catch
+    end
+
+    unique!(possible)
+
+    paths = String[]
+
+    for p in possible
+        for path in extension_files(p)
+            if !(path in paths)
+                push!(paths, path)
+            end
+        end
+    end
+
+
+    return unique(paths)
+end
+
 function load_net!(path::String)::NNUE
     net = read_nnue(path)
     
     NNUE_NETWORK[] = net
     NNUE_ENABLED[] = true
 
+    println("info string NNUE Net loaded: $(path), HL: $(net.hidden_layer)")
+
     return net
 end
 
 function load_default_net!()::Bool
-    root = normpath(joinpath(@__DIR__, ".."))
-    defaults = [joinpath(root, "net.agile"), joinpath(root, "agile.net")]
+    defaults = default_net_locations()
     
     for path in defaults
         if !isfile(path)
@@ -294,6 +349,7 @@ function load_default_net!()::Bool
         try load_net!(path)
             return true
         catch
+            println("info string NNUE net loading failed: $path")
         end
     end
 
