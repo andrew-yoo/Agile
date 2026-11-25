@@ -15,4 +15,10 @@ Agile uses an NNUE (efficiently updateable neural network) trained from zero-kno
 
 ## Building
 
-As with all Julia projects, Agile can be run using the Julia JIT compiler. A convenient entry is `sh bin/agile.sh`. However, it is recommended to compile AOT to decrease startup latency. This can be done with `julia aot/build.jl`.
+As with all Julia projects, Agile can be run using the Julia JIT compiler. 
+A convenient entry is `sh bin/agile.sh`. 
+However, it is recommended to compile AOT to decrease startup latency. This can be done with `julia aot/build.jl`.
+
+Because of its use of PEXT operations, Agile requires the BMI2 instruction set.
+This means that Agile will either not run or have terrible performance on some hardware.
+This includes Apple M-series and other ARM chips, as well as AMD chips prior to Zen 3.
