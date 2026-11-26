@@ -10,8 +10,7 @@ function move_uci(move)
 end
 
 function fresh_context(;node_limit::Int=0, is_silent::Bool=true)
-    context = SearchContext(0, UInt64(0), false, node_limit, 0)
-    context.silent = is_silent
+    context = SearchContext(; node_limit=node_limit, silent=is_silent)
 
     return context
 end

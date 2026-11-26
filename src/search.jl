@@ -1,5 +1,3 @@
-const MATE = 32000
-
 # Random constants from Aspen
 const MAX_HISTORY_SCORE = 16384
 const HASH_MOVE_SCORE = 320000
@@ -11,7 +9,7 @@ const KILLER_MOVE_SCORE_1 = MAX_HISTORY_SCORE * 3 + 1
 const BAD_CAPTURES_BASE = - 20000
 const UNDER_PROMOTIONS = - 100000
 
-const MAX_PLY = 64
+const MAX_STACK_PLY = 256
 
 const NO_KILLERS = (NO_MOVE, NO_MOVE)
 
@@ -30,6 +28,20 @@ const LMR_MIN_MOVES_NON_PV = 2
 
 const COOPERATIVE = Threads.nthreads() == 1
 
+struct PVTable
+    moves::Matrix{Move}
+    lengths::Vector{Int}
+end
+
+PVTable(size::Int) = PVTable(Matrix{Move}(undef, size, size), zeros(Int, size))
+
+mutable struct SearchStack
+    killer1::Move
+    killer2::Move
+end
+
+SearchStack() = SearchStack(NO_MOVE, NO_MOVE)
+
 mutable struct SearchContext
     nodes::Int
     deadline::UInt64 # time_ns() deadline, 0 means no
@@ -41,10 +53,23 @@ mutable struct SearchContext
     soft_node_limit::Int
     silent::Bool
     accumulator::Accumulator
+    stack::Vector{SearchStack}
+    buffers::Vector{Vector{Move}}
+    tried_quiet_moves::Vector{Vector{Move}}
+    pv::PVTable
+    history::Vector{UInt64}
+    root_index::Int
 end
 
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool) = SearchContext(nodes, deadline, stopped, 0, 0, Threads.Atomic{Bool}(false), QuietHistory(), 0,false, Accumulator())
-SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seldepth::Int) = SearchContext(nodes, deadline, stopped, node_limit, seldepth, Threads.Atomic{Bool}(false), QuietHistory(), 0, false, Accumulator())
+function SearchContext(; node_limit::Int=0, soft_node_limit::Int=0, silent::Bool=false)
+    buffers = [Move[] for _ in 1:MAX_STACK_PLY]
+    stack = [SearchStack() for _ in 1:MAX_STACK_PLY]
+    tried_quiet_moves = [Move[] for _ in 1:MAX_STACK_PLY]
+    accumulator = Accumulator()
+    pv = PVTable(MAX_STACK_PLY)
+    
+    return SearchContext(0, UInt64(0), false, node_limit, 0, Threads.Atomic{Bool}(false), QuietHistory(), soft_node_limit, silent, accumulator, stack, buffers, tried_quiet_moves, pv, UInt64[], 0)
+end
 
 @inline function check_limits!(context::SearchContext)::Nothing
     # Node limit
@@ -70,13 +95,6 @@ SearchContext(nodes::Int, deadline::UInt64, stopped::Bool, node_limit::Int, seld
     end
     return nothing
 end
-
-struct PVTable
-    moves::Matrix{Move}
-    lengths::Vector{Int}
-end
-
-PVTable(size::Int) = PVTable(Matrix{Move}(undef, size, size), zeros(Int, size))
 
 @inline function clear_pv!(pv::PVTable, ply::Int)::Nothing
     @inbounds pv.lengths[ply + 1] = 0
@@ -540,7 +558,7 @@ function negamax!(
 end
 
 function search(position::Position, depth::Int, first_move=nothing)
-    return search(position, depth, first_move, SearchContext(0, UInt64(0), false))
+    return search(position, depth, first_move, SearchContext())
 end
 
 function search(position::Position, depth::Int, first_move, context::SearchContext)
@@ -662,7 +680,7 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search_iterative(position::Position, max_depth::Int, budget_ms::Int, history::Vector{UInt64}=UInt64[position.hash])
-    context = SearchContext(0, UInt64(0), false)
+    context = SearchContext()
     return search_iterative(position, max_depth, budget_ms, history, context)
 end
 

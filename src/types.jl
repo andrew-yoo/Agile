@@ -1,4 +1,5 @@
 # Colors
+# Can find the opposing color with `3 - color`
 const WHITE::Int8 = 1
 const BLACK::Int8 = 2
 
@@ -29,6 +30,10 @@ const CASTLE_WQ = 0x02
 const CASTLE_BK = 0x04
 const CASTLE_BQ = 0x08
 const NO_SQUARE = 0xFF
+
+const MATE = 32000
+const MAX_PLY = 64
+# TODO: increase to 128
 
 struct Move
     from::UInt8

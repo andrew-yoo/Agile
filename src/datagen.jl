@@ -151,10 +151,7 @@ function random_legal_move(position::Position, rng::SplitMix64)::Union{Move, Not
 end
 
 function fixed_nodes(position::Position, history::Vector{UInt64}, soft_nodes::Int, max_depth::Int)
-    context = SearchContext(0, UInt64(0), false, 0, 0)
-
-    context.silent = true
-    context.soft_node_limit = soft_nodes
+    context = SearchContext(; silent=true, soft_node_limit=soft_nodes)
 
     return search_iterative(position, max_depth, 0, history, context)
 end

@@ -183,7 +183,7 @@ function start_search(position::Position, history::Vector{UInt64}, limits::Searc
     
     reap_search!()
 
-    context = SearchContext(0, UInt64(0), false, limits.node_limit, 0)
+    context = SearchContext(; node_limit = limits.node_limit)
 
     ACTIVE_SEARCH[] = context
 
