@@ -1,5 +1,5 @@
 using Test
-using Agile: parse_fen, SearchContext, search_iterative, MATE, move_to_uci
+using Agile: MATE, MAX_PLY, Move, parse_fen, SearchContext, search_iterative, move_to_uci, quiescence!
 
 function move_uci(move)
     if isnothing(move)
@@ -50,4 +50,20 @@ end
 
     @test isnothing(s[2])
     @test s[3] == 0
+end
+
+@testset "Fifty Move" begin
+    # Mate in one, checkmate occurs on 100th hm
+    p1 = run_search("6k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 99 100")
+    @test_broken p1[3] == MATE - 1
+end
+
+@testset "Quiescence" begin
+    p1 = parse_fen("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")
+    context = fresh_context()
+    buffers = [Move[] for _ in 0:(MAX_PLY + 2)]
+
+    score = quiescence!(p1, 0, buffers, - MATE, MATE, context)
+
+    @test_broken score == 0
 end
