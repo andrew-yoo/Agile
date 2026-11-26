@@ -1,3 +1,6 @@
+using Test
+using Agile: Position, parse_fen, generate_moves, make_move, in_check, compute_hash, is_repetition, parse_uci_move
+
 function walk_verify(position::Position, depth::Int)
     if depth == 0
         return
