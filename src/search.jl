@@ -182,7 +182,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         first = move
 
         if !context.silent
-            best_pv = sanitize_pv(position, root_history, pv_line(pv_table))
+            best_pv = sanitize_pv(position, root_history, pv_line(context.pv))
 
             elapsed = (time_ns() - t0) ÷ 1_000_000
 
