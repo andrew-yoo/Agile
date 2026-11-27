@@ -1,32 +1,32 @@
 #===============================================================================
-(Tunable) constants and parameters
+Constants and parameters
 ===============================================================================#
 
-const MAX_HISTORY_SCORE = 16384
-const HASH_MOVE_SCORE = 320000
-const QUEEN_PROMOTION = 170000
+const MAX_HISTORY_SCORE   = 16384
+const HASH_MOVE_SCORE     = 320000
+const QUEEN_PROMOTION     = 170000
 const QUEEN_PROMO_CAPTURE = 180000
-const GOOD_CAPTURES_BASE = MAX_HISTORY_SCORE * 4
+const GOOD_CAPTURES_BASE  = MAX_HISTORY_SCORE * 4
 const KILLER_MOVE_SCORE_0 = MAX_HISTORY_SCORE * 3 + 2
 const KILLER_MOVE_SCORE_1 = MAX_HISTORY_SCORE * 3 + 1
-const BAD_CAPTURES_BASE = - 20000
-const UNDER_PROMOTIONS = - 100000
+const BAD_CAPTURES_BASE   = - 20000
+const UNDER_PROMOTIONS    = - 100000
 
 const MAX_STACK_PLY = 256
 
 const NO_KILLERS = (NO_MOVE, NO_MOVE)
 
-const RFP_MAX_DEPTH = 7
-const RFP_MARGIN_BASE = 0
+const RFP_MAX_DEPTH         = 7
+const RFP_MARGIN_BASE       = 0
 const RFP_MARGIN_MULTIPLIER = 70
 
 const NMP_MIN_DEPTH = 3
-const NMP_BASE = 4
-const NMP_DIVISOR = 3
-const NMP_MARGIN = 0
+const NMP_BASE      = 4
+const NMP_DIVISOR   = 3
+const NMP_MARGIN    = 0
 
-const LMR_MIN_DEPTH = 3
-const LMR_MIN_MOVES_PV = 3
+const LMR_MIN_DEPTH        = 3
+const LMR_MIN_MOVES_PV     = 3
 const LMR_MIN_MOVES_NON_PV = 2
 
 const COOPERATIVE = Threads.nthreads() == 1
@@ -104,7 +104,7 @@ end
 end
 
 #===============================================================================
-Exported search
+Search entry points
 ===============================================================================#
 
 function search(position::Position, depth::Int, first_move=nothing)
@@ -304,8 +304,8 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
     search_bound = MATE + 1
     best_move = nothing
     best_score = - search_bound
-    alpha = - search_bound
-    beta = search_bound
+    α = - search_bound
+    β = search_bound
     legal = 0
 
     for i in eachindex(moves)
@@ -325,20 +325,20 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
 
         if legal == 1
             # Full window on first legal root move
-            score = - negamax!(child, depth - 1, 1, - beta, - alpha, context, true, false)
+            score = - negamax!(child, depth - 1, 1, - β, - α, context, true, false)
 
-            if !context.stopped && (score > alpha)
+            if !context.stopped && (score > α)
                 update_pv!(pv_table, 0, move)
             end
         else
             # Scout search
-            score = - negamax!(child, depth - 1, 1, -alpha - 1, - alpha, context, false, false)
+            score = - negamax!(child, depth - 1, 1, -α - 1, - α, context, false, false)
 
-            # Re-search full window if alpha is raised
-            if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, 1, - beta, - alpha, context, true, false)
+            # Re-search full window if α is raised
+            if !context.stopped && (score > α) && (score < β)
+                score = - negamax!(child, depth - 1, 1, - β, - α, context, true, false)
 
-                if !context.stopped && (score > alpha)
+                if !context.stopped && (score > α)
                     update_pv!(pv_table, 0, move)
                 end
             end
@@ -357,8 +357,8 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
             best_move = move
         end
 
-        if best_score > alpha
-            alpha = best_score
+        if best_score > α
+            α = best_score
         end
     end
 
@@ -446,6 +446,18 @@ end
 end
 
 function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE, killer2::Move=NO_MOVE, quiet_history=nothing)::Int32
+    #===============================================================================
+    Move ordering:
+
+    - Queen promo + capture
+    - Queen promo
+    - Good captures (positive SEE)
+    - Killer moves
+    - Quiet moves, ordered by history
+    - Bad captures
+    - Underpromotions
+    ===============================================================================#
+
     move_flag = move.flag
 
     if move_flag == flag.EP
@@ -541,11 +553,11 @@ Quiescence search:
 
 Limits the horizon effect by extending the search until quiet positions, i.e.,
 positions without winning tactical moves, are reached. The static eval is used
-as a stand-pat lower bound, which may result in a beta cutoff or increase alpha.
+as a stand-pat lower bound, which may result in a β cutoff or increase α.
 Check evasions ignore stand-pat.
 ===============================================================================#
 
-function quiescence!(position::Position, ply::Int, alpha::Int, beta::Int, context::SearchContext)::Int
+function quiescence!(position::Position, ply::Int, α::Int, β::Int, context::SearchContext)::Int
     buffers = context.buffers
 
     context.nodes += 1
@@ -580,12 +592,12 @@ function quiescence!(position::Position, ply::Int, alpha::Int, beta::Int, contex
     else
         stand_pat = evaluate(position, context.accumulator)
         
-        if stand_pat >= beta
+        if stand_pat >= β
             return stand_pat
         end
 
-        if stand_pat > alpha
-            alpha = stand_pat
+        if stand_pat > α
+            α = stand_pat
         end
 
         best_score = stand_pat
@@ -609,7 +621,7 @@ function quiescence!(position::Position, ply::Int, alpha::Int, beta::Int, contex
 
         nnue_add!(position, context, move)
 
-        score = - quiescence!(child, ply + 1, - beta, - alpha, context)
+        score = - quiescence!(child, ply + 1, - β, - α, context)
 
         nnue_remove!(position, context, move)
 
@@ -618,8 +630,8 @@ function quiescence!(position::Position, ply::Int, alpha::Int, beta::Int, contex
         end
 
         best_score = max(best_score, score)
-        alpha = max(alpha, best_score)
-        if alpha >= beta
+        α = max(α, best_score)
+        if α >= β
             break
         end
     end
@@ -639,8 +651,8 @@ function negamax!(
     position::Position, 
     depth::Int, 
     ply::Int, 
-    alpha::Int,
-    beta::Int,
+    α::Int,
+    β::Int,
     context::SearchContext,
     pv::Bool,
     null_move::Bool
@@ -668,23 +680,30 @@ function negamax!(
         return 0
     end
 
-    # Check 50-move and threefold
+    #===============================================================================
+    Draw detection
+    ===============================================================================#
+
     if (position.halfmove >= 100) || is_repetition(history, root_index, Int(position.halfmove))
         return 0
     end
 
     if depth <= 0
-        return quiescence!(position, ply, alpha, beta, context)
+        return quiescence!(position, ply, α, β, context)
     end
 
-    alpha_original = alpha
+    α_original = α
+    #===============================================================================
+    TT Probing
+    ===============================================================================#
+
     tt_move = nothing
     info = tt_probe(position.hash, ply)
 
     if !isnothing(info)
         tt_move = info[1]
         if !pv && (info[4] >= depth)
-            if (info[5] == TT_BOUND_EXACT) || ((info[5] == TT_BOUND_LOWER) && (info[2] >= beta)) || ((info[5] == TT_BOUND_UPPER) && (info[2] <= alpha))
+            if (info[5] == TT_BOUND_EXACT) || ((info[5] == TT_BOUND_LOWER) && (info[2] >= β)) || ((info[5] == TT_BOUND_UPPER) && (info[2] <= α))
                 return info[2]
             end
         end
@@ -700,24 +719,38 @@ function negamax!(
     if !pv && !in_check_now
         eval = evaluate(position, context.accumulator)
 
-        # Reverse futility pruning
+        #===============================================================================
+        Reverse Futility Pruning:
+
+        Prune a branch if the static eval is significantly higher than β, because the
+        opponent will most likely avoid it.
+        ===============================================================================#
         margin = RFP_MARGIN_MULTIPLIER * depth + RFP_MARGIN_BASE
         
         if depth <= RFP_MAX_DEPTH
-            if (eval - margin >= beta) && (abs(beta) < MATE - MAX_PLY)
+            if (eval - margin >= β) && (abs(β) < MATE - MAX_PLY)
                 return eval - margin
             end
         end
 
-        # Null move pruning
-        if (depth >= NMP_MIN_DEPTH) && !null_move && (eval >= beta + NMP_MARGIN) && has_non_pawn_material(position) && (abs(beta) < MATE - MAX_PLY)
+        #===============================================================================
+        Null Move Pruning:
+
+        Except in the case of zugzwang, it will always be better to make a move than to
+        skip our turn. If we skip our turn (make a null move), and the score is still
+        above β, we can prune the branch. Avoid NMP in pawn endgames for obvious
+        reasons.
+
+        Whether the null move should increment the halfmove counter is controversial.
+        ===============================================================================#
+        if (depth >= NMP_MIN_DEPTH) && !null_move && (eval >= β + NMP_MARGIN) && has_non_pawn_material(position) && (abs(β) < MATE - MAX_PLY)
             reduction = min(depth, NMP_BASE + depth ÷ NMP_DIVISOR)
             search_depth = max(1, depth - reduction)
 
             child = make_null_move(position)
             push!(history, child.hash)
 
-            score = - negamax!(child, search_depth, ply + 1, - beta, - beta + 1, context, false, true)
+            score = - negamax!(child, search_depth, ply + 1, - β, - β + 1, context, false, true)
 
             pop!(history)
 
@@ -725,9 +758,9 @@ function negamax!(
                 return 0
             end
 
-            if score >= beta
+            if score >= β
                 if score >= MATE - MAX_PLY
-                    return beta
+                    return β
                 else
                     return score
                 end
@@ -773,7 +806,11 @@ function negamax!(
 
         nnue_add!(position, context, move)
 
-        # Late move reduction
+        #===============================================================================
+        Late Move Reduction:
+
+        Apply a reduction to moves occuring towards the end of the move ordering.
+        ===============================================================================#
 
         reduction = 0
         
@@ -785,26 +822,34 @@ function negamax!(
 
         push!(history, child.hash)
 
-        if legal == 1
-            # Full window on first legal move
-            score = - negamax!(child, depth - 1, ply + 1, - beta, - alpha, context, pv, false)
+        #===============================================================================
+        Principal Variation Search:
 
-            if !context.stopped && pv && (score > alpha)
+        The principal variation is probably best, so it is searched with a full window: [α, β]. By 
+        contrast, ensuing moves are searched with a null window: [α, α+1]. If α is
+        raised, we re-search it with the full window.
+        ===============================================================================#
+
+        if legal == 1
+            # Full window on first move
+            score = - negamax!(child, depth - 1, ply + 1, - β, - α, context, pv, false)
+
+            if !context.stopped && pv && (score > α)
                 update_pv!(pv_table, ply, move)
             end
         else
-            # Scout search
-            score = - negamax!(child, depth - 1 - reduction, ply + 1, - alpha - 1, - alpha, context, false, false)
+            # Null window scout search
+            score = - negamax!(child, depth - 1 - reduction, ply + 1, - α - 1, - α, context, false, false)
 
-            if !context.stopped && (reduction > 0) && (score > alpha)
-                score = - negamax!(child, depth - 1, ply + 1, - alpha - 1, - alpha, context, false, false)
+            if !context.stopped && (reduction > 0) && (score > α)
+                score = - negamax!(child, depth - 1, ply + 1, - α - 1, - α, context, false, false)
             end
 
-            # Re-search full window if alpha is raised
-            if !context.stopped && (score > alpha) && (score < beta)
-                score = - negamax!(child, depth - 1, ply + 1, - beta, - alpha, context, pv, false)
+            # Re-search full window
+            if !context.stopped && (score > α) && (score < β)
+                score = - negamax!(child, depth - 1, ply + 1, - β, - α, context, pv, false)
 
-                if !context.stopped && pv && (score > alpha)
+                if !context.stopped && pv && (score > α)
                     update_pv!(pv_table, ply, move)
                 end
             end
@@ -822,11 +867,11 @@ function negamax!(
             best_move = move
         end
 
-        if best_score > alpha
-            alpha = best_score
+        if best_score > α
+            α = best_score
         end
 
-        if alpha >= beta
+        if α >= β
             if is_quiet_move(position, move)
                 # History heuristic
                 bonus = history_bonus(depth)
@@ -855,9 +900,9 @@ function negamax!(
         end
     end
 
-    if best_score <= alpha_original
+    if best_score <= α_original
         bound = TT_BOUND_UPPER
-    elseif best_score >= beta
+    elseif best_score >= β
         bound = TT_BOUND_LOWER
     else
         bound = TT_BOUND_EXACT
@@ -869,7 +914,7 @@ function negamax!(
 end
 
 #===============================================================================
-Principle Variation Search
+PV helpers
 ===============================================================================#
 
 @inline function clear_pv!(pv::PVTable, ply::Int)::Nothing
