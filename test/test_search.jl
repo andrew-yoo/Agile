@@ -1,5 +1,5 @@
 using Test
-using Agile: MATE, MAX_PLY, Move, parse_fen, SearchContext, search_iterative, move_to_uci, quiescence!
+using Agile: MATE, parse_fen, SearchContext, search_iterative, move_to_uci, quiescence!
 
 function move_uci(move)
     if isnothing(move)
@@ -9,7 +9,7 @@ function move_uci(move)
     return move_to_uci(move)
 end
 
-function fresh_context(;node_limit::Int=0, is_silent::Bool=true)
+function fresh_context(; node_limit::Int=0, is_silent::Bool=true)
     context = SearchContext(; node_limit=node_limit, silent=is_silent)
 
     return context
@@ -60,9 +60,8 @@ end
 @testset "Quiescence" begin
     p1 = parse_fen("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")
     context = fresh_context()
-    buffers = [Move[] for _ in 0:(MAX_PLY + 2)]
 
-    score = quiescence!(p1, 0, buffers, - MATE, MATE, context)
+    score = quiescence!(p1, 0, - MATE, MATE, context)
 
     @test_broken score == 0
 end
