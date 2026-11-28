@@ -570,8 +570,9 @@ function quiescence!(position::Position, ply::Int, α::Int, β::Int, context::Se
     end
 
     # 50 move
-    if position.halfmove >= 100
-        return 0
+    fifty_move_score_result = fifty_move_score(position, ply)
+    if !isnothing(fifty_move_score_result)
+        return fifty_move_score_result
     end
 
     if ply >= MAX_PLY
@@ -680,8 +681,12 @@ function negamax!(
     #===============================================================================
     Draw detection
     ===============================================================================#
+    fifty_move_score_result = fifty_move_score(position, ply)
+    if !isnothing(fifty_move_score_result)
+        return fifty_move_score_result
+    end
 
-    if (position.halfmove >= 100) || is_repetition(history, root_index, Int(position.halfmove))
+    if is_repetition(history, root_index, Int(position.halfmove))
         return 0
     end
 
@@ -905,6 +910,31 @@ function negamax!(
     tt_store!(position.hash, best_move, best_score, 0, depth, bound, ply, pv)
 
     return best_score
+end
+
+function fifty_move_score(position::Position, ply::Int)::Union{Nothing, Int}
+    if position.halfmove < 100
+        return nothing
+    end
+
+    moving_color = Int(position.side)
+
+    if !in_check(position, moving_color)
+        return 0
+    end
+    
+    moves = generate_moves(position)
+
+    for move in moves
+        child = make_move(position, move)
+
+        if !in_check(child, moving_color)
+            # Evasion ==> not checkmate
+            return 0
+        end
+    end
+
+    return - (MATE - ply)
 end
 
 #===============================================================================
