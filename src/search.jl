@@ -279,9 +279,6 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
     pv_table = context.pv
     stack = context.stack
 
-    stack[2].killer1 = NO_MOVE
-    stack[2].killer2 = NO_MOVE
-
     nnue_prep!(position, context)
     clear_pv!(pv_table, 0)
     
@@ -708,9 +705,6 @@ function negamax!(
             end
         end
     end
-
-    stack[ply + 2].killer1 = NO_MOVE
-    stack[ply + 2].killer2 = NO_MOVE
 
     moving_color = Int(position.side)
 
