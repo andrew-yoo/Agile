@@ -54,7 +54,7 @@ end
 @testset "Fifty Move" begin
     # Mate in one, checkmate occurs on 100th hm
     p1 = run_search("6k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 99 100")
-    @test_broken p1[3] == MATE - 1
+    @test p1[3] == MATE - 1
 end
 
 @testset "Quiescence" begin
