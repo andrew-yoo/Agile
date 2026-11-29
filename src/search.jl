@@ -169,10 +169,13 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         context.seldepth = 0
 
         #===============================================================================
-        Aspiration Windows:
+        Aspiration windows:
 
         We expect the score to be similar to the score in the previous iterative
         deepening iteration, so we use a window, i.e., [μ-δ, μ+δ], as the [α,β] bounds.
+
+        Some engines use a linear δ (e.g., PZChessBot); others use a quadratic δ (e.g., 
+        StockDory).
         ===============================================================================#
 
         if previous_exists && (depth >= ASPIRATION_WINDOW_MIN_DEPTH)
