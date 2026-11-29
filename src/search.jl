@@ -29,6 +29,11 @@ const LMR_MIN_DEPTH        = 3
 const LMR_MIN_MOVES_PV     = 3
 const LMR_MIN_MOVES_NON_PV = 2
 
+const ASPIRATION_WINDOW_MIN_DEPTH = 5
+const ASPIRATION_WINDOW_BASE      = 10
+const ASPIRATION_DIVISOR          = 8192
+const ASPIRATION_MAX_REDUCTION    = 3
+
 const COOPERATIVE = Threads.nthreads() == 1
 
 #===============================================================================
@@ -116,9 +121,13 @@ function search(position::Position, depth::Int, first_move, context::SearchConte
 end
 
 function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64})
+    return search(position, depth, first_move, context, history, - MATE - 1, MATE + 1)
+end
+
+function search(position::Position, depth::Int, first_move, context::SearchContext, history::Vector{UInt64}, α::Int, β::Int)
     context.history = history
     context.root_index = length(history)
-    return search_root!(position, depth, first_move, context)
+    return search_root!(position, depth, first_move, context, α, β)
 end
 
 #===============================================================================
@@ -146,6 +155,8 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
     best_depth = 0
     best_pv = Move[]
     first = nothing
+    previous_score = 0
+    previous_exists = false
 
     tt_new_generation!()
     root_history = copy(history)
@@ -158,7 +169,55 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
 
         context.seldepth = 0
 
-        move, score = search(position, depth, first, context, history)
+        #===============================================================================
+        Aspiration windows:
+
+        We expect the score to be similar to the score in the previous iterative
+        deepening iteration, so we use a window, i.e., [μ-δ, μ+δ], as the [α,β] bounds.
+
+        Some engines use a linear δ (e.g., PZChessBot); others use a quadratic δ (e.g., 
+        StockDory).
+        ===============================================================================#
+
+        if previous_exists && (depth >= ASPIRATION_WINDOW_MIN_DEPTH)
+            δ = ASPIRATION_WINDOW_BASE + previous_score^2 ÷ ASPIRATION_DIVISOR
+            α = max(previous_score - δ, - MATE - 1)
+            β = min(previous_score + δ, MATE + 1)
+        else
+            δ = 0
+            α = - MATE - 1
+            β = MATE + 1
+        end
+
+        move = nothing
+        score = 0
+        r = 0
+
+        while true
+            reduced_depth = max(depth - r, 1)
+            move, score = search(position, reduced_depth, first, context, history, α, β)
+
+            if context.stopped
+                break
+            end
+
+            if score <= α
+                # Fail low
+                β = (α + β) ÷ 2
+                α = max(score - δ, - MATE - 1)
+                r = 0
+            elseif score >= β
+                # Fail high
+                β = min(score + δ, MATE + 1)
+                if - (MATE - MAX_PLY) < score < (MATE - MAX_PLY)
+                    r = min(r + 1, ASPIRATION_MAX_REDUCTION)
+                end
+            else
+                break
+            end
+
+            δ = δ + δ ÷ 2 # 1.5 * δ
+        end
 
         if context.stopped
             if isnothing(best_move) && !isnothing(move)
@@ -180,6 +239,8 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         best_score = score
         best_depth = depth
         first = move
+        previous_score = score
+        previous_exists = true
 
         if !context.silent
             best_pv = sanitize_pv(position, root_history, pv_line(context.pv))
@@ -272,7 +333,7 @@ end
 Root search
 ===============================================================================#
 
-function search_root!(position::Position, depth::Int, first_move, context::SearchContext)
+function search_root!(position::Position, depth::Int, first_move, context::SearchContext, α::Int, β::Int)
     history = context.history
     buffers = context.buffers
     tried_quiet_moves = context.tried_quiet_moves
@@ -298,11 +359,9 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
 
     score_moves!(moves, position, tt_move, (stack[1].killer1, stack[1].killer2), context.quiet_history)
 
-    search_bound = MATE + 1
+    original_α = α
     best_move = nothing
-    best_score = - search_bound
-    α = - search_bound
-    β = search_bound
+    best_score = - MATE - 1
     legal = 0
 
     for i in eachindex(moves)
@@ -360,7 +419,15 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
     end
 
     if !context.stopped && !isnothing(best_move)
-        tt_store!(position.hash, best_move, best_score, 0, depth, TT_BOUND_EXACT, 0, true)
+        if best_score <= original_α
+            bound = TT_BOUND_UPPER
+        elseif best_score >= β
+            bound = TT_BOUND_LOWER
+        else
+            bound = TT_BOUND_EXACT
+        end
+
+        tt_store!(position.hash, best_move, best_score, 0, depth, bound, 0, true)
     end
 
     if legal == 0
