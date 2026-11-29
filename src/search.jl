@@ -32,6 +32,7 @@ const LMR_MIN_MOVES_NON_PV = 2
 const ASPIRATION_WINDOW_MIN_DEPTH = 5
 const ASPIRATION_WINDOW_BASE      = 10
 const ASPIRATION_DIVISOR          = 8192
+const ASPIRATION_MAX_REDUCTION    = 3
 
 const COOPERATIVE = Threads.nthreads() == 1
 
@@ -190,19 +191,27 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
 
         move = nothing
         score = 0
+        r = 0
 
         while true
-            move, score = search(position, depth, first, context, history, α, β)
+            reduced_depth = max(depth - r, 1)
+            move, score = search(position, reduced_depth, first, context, history, α, β)
 
             if context.stopped
                 break
             end
 
             if score <= α
+                # Fail low
                 β = (α + β) ÷ 2
                 α = max(score - δ, - MATE - 1)
+                r = 0
             elseif score >= β
+                # Fail high
                 β = min(score + δ, MATE + 1)
+                if - (MATE - MAX_PLY) < score < (MATE - MAX_PLY)
+                    r = min(r + 1, ASPIRATION_MAX_REDUCTION)
+                end
             else
                 break
             end
