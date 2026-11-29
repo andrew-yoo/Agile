@@ -56,22 +56,11 @@ const BENCH_FENS = [
 
 function bench_search(position::Position, max_depth::Int)::Int
     # No time limit
-    context = SearchContext()
-
-    history = UInt64[position.hash]
-    first_move = nothing
+    context = SearchContext(; silent=true)
 
     tt_new_generation!()
 
-    for depth in 1:max_depth
-        move, score = search(position, depth, first_move, context, history)
-
-        if isnothing(move)
-            break
-        end
-
-        first_move = move
-    end
+    search_iterative(position, max_depth, 0, UInt64[position.hash], context)
 
     return context.nodes
 end
