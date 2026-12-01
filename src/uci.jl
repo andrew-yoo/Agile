@@ -301,6 +301,16 @@ function uci_loop()
             stop_search!(true)
             datagen(parse_datagen_args(tokens[2:end]))
 
+        elseif cmd == "perft"
+            stop_search!(true)
+
+            if length(tokens) >= 2
+                depth = parse(Int, tokens[2])
+            end
+
+            go_perft(position, depth)
+            flush(stdout)
+
         elseif cmd == "stop"
             # Immediately stop the search
             stop_search!()
