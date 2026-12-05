@@ -16,8 +16,8 @@ const MAX_STACK_PLY = 256
 
 const NO_KILLERS = (NO_MOVE, NO_MOVE)
 
-const FP_MAX_DEPTH = 8
-const FP_MARGIN_BASE = 100
+const FP_MAX_DEPTH         = 8
+const FP_MARGIN_BASE       = 100
 const FP_MARGIN_MULTIPLIER = 120
 
 const RFP_MAX_DEPTH         = 7
@@ -786,6 +786,8 @@ function negamax!(
 
     in_check_now = in_check(position, moving_color)
 
+    static_eval = 0
+
     if !pv && !in_check_now
         static_eval = evaluate(position, context.accumulator)
 
@@ -861,7 +863,6 @@ function negamax!(
 
     for i in eachindex(moves)
         move = select_best!(moves, i)
-        quiet = is_quiet_move(position, move)
 
         child = make_move(position, move)
         
@@ -871,18 +872,25 @@ function negamax!(
 
         legal += 1
 
+        quiet = is_quiet_move(position, move)
+
         #===============================================================================
         Futility Pruning:
 
         Quiet moves are unlikely to raise the static eval drastically. Futility pruning 
-        skips such quiet moves when the score is significantly below α.
+        skips such quiet moves when the score is significantly below α. Does not prune
+        captures, promos, check evasions, or checks.
         ===============================================================================#
         if !pv && !in_check_now && quiet && (depth <= FP_MAX_DEPTH) && (-(MATE - MAX_PLY) < α < (MATE - MAX_PLY))
             fut = static_eval + FP_MARGIN_BASE + FP_MARGIN_MULTIPLIER * depth
 
             if fut <= α
-                best_score = max(best_score, fut)
-                continue
+                opposing_color = 3 - Int(moving_color)
+
+                if !in_check(child, opposing_color)
+                    best_score = max(best_score, fut)
+                    continue
+                end
             end
         end
 
@@ -900,7 +908,7 @@ function negamax!(
 
         reduction = 0
         
-        if (legal > threshold) && (depth >= LMR_MIN_DEPTH) && !in_check_now && is_quiet_move(position, move)
+        if (legal > threshold) && (depth >= LMR_MIN_DEPTH) && !in_check_now && quiet
             is_killer = same_move(move, killer1) || same_move(move, killer2)
             reduction = lmr_reduction(depth, legal, pv, is_killer)
             reduction = min(reduction, depth - 2)
@@ -958,7 +966,7 @@ function negamax!(
         end
 
         if α >= β
-            if is_quiet_move(position, move)
+            if quiet
                 # History heuristic
                 bonus = history_bonus(depth)
 
