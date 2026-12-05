@@ -16,6 +16,10 @@ const MAX_STACK_PLY = 256
 
 const NO_KILLERS = (NO_MOVE, NO_MOVE)
 
+const FP_MAX_DEPTH = 8
+const FP_MARGIN_BASE = 100
+const FP_MARGIN_MULTIPLIER = 120
+
 const RFP_MAX_DEPTH         = 7
 const RFP_MARGIN_BASE       = 0
 const RFP_MARGIN_MULTIPLIER = 70
@@ -783,7 +787,7 @@ function negamax!(
     in_check_now = in_check(position, moving_color)
 
     if !pv && !in_check_now
-        eval = evaluate(position, context.accumulator)
+        static_eval = evaluate(position, context.accumulator)
 
         #===============================================================================
         Reverse Futility Pruning:
@@ -794,8 +798,8 @@ function negamax!(
         margin = RFP_MARGIN_MULTIPLIER * depth + RFP_MARGIN_BASE
         
         if depth <= RFP_MAX_DEPTH
-            if (eval - margin >= β) && (abs(β) < MATE - MAX_PLY)
-                return eval - margin
+            if (static_eval - margin >= β) && (abs(β) < MATE - MAX_PLY)
+                return static_eval - margin
             end
         end
 
@@ -809,7 +813,7 @@ function negamax!(
 
         Whether the null move should increment the halfmove counter is controversial.
         ===============================================================================#
-        if (depth >= NMP_MIN_DEPTH) && !null_move && (eval >= β + NMP_MARGIN) && has_non_pawn_material(position) && (abs(β) < MATE - MAX_PLY)
+        if (depth >= NMP_MIN_DEPTH) && !null_move && (static_eval >= β + NMP_MARGIN) && has_non_pawn_material(position) && (abs(β) < MATE - MAX_PLY)
             reduction = min(depth, NMP_BASE + depth ÷ NMP_DIVISOR)
             search_depth = max(1, depth - reduction)
 
@@ -857,6 +861,7 @@ function negamax!(
 
     for i in eachindex(moves)
         move = select_best!(moves, i)
+        quiet = is_quiet_move(position, move)
 
         child = make_move(position, move)
         
@@ -866,7 +871,22 @@ function negamax!(
 
         legal += 1
 
-        if is_quiet_move(position, move)
+        #===============================================================================
+        Futility Pruning:
+
+        Quiet moves are unlikely to raise the static eval drastically. Futility pruning 
+        skips such quiet moves when the score is significantly below α.
+        ===============================================================================#
+        if !pv && !in_check_now && quiet && (depth <= FP_MAX_DEPTH) && (-(MATE - MAX_PLY) < α < (MATE - MAX_PLY))
+            fut = static_eval + FP_MARGIN_BASE + FP_MARGIN_MULTIPLIER * depth
+
+            if fut <= α
+                best_score = max(best_score, fut)
+                continue
+            end
+        end
+
+        if quiet
             push!(node_quiet_moves, move)
         end
 
