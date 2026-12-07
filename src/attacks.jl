@@ -18,7 +18,6 @@ function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
         while (0 <= file < 8) && (0 <= rank < 8)
             target_square = 8 * rank + file
 
-            # Add the target square to the attacks bitboard
             attacks |= bit(target_square)
 
             # If the square is occupied, then the piece can't move any further
