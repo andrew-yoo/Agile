@@ -21,6 +21,18 @@ nw(bb) = (bb & ~FILE_A) << 7
 se(bb) = (bb & ~FILE_H) >> 7
 sw(bb) = (bb & ~FILE_A) >> 9
 
+@inline function castling_to(king::Int, rook::Int)::Tuple{Int, Int}
+    # Clear last 3 LSB to get either A1 (0) of A8 (56)
+    rank = king & ~7
+
+    # king to, rook to
+    if king > rook
+        return rank + 2, rank + 3
+    else
+        return rank + 6, rank + 5
+    end
+end
+
 @inline function pop_lsb!(bb::Ref{UInt64})
     square = trailing_zeros(bb[])
     bb[] &= bb[] - UInt64(1)
