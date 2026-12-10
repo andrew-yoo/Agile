@@ -25,7 +25,7 @@ function generate_moves!(moves::Vector{Move}, position::Position)
 
     generate_pawn_moves!(moves, position, us, them, ~occupied, false)
     generate_piece_moves!(moves, position, us, occupied, ~us)
-    generate_castling_moves!(moves, position)
+    generate_castling_moves!(moves, position, us, occupied)
 
     return moves
 end
@@ -209,28 +209,77 @@ end
     return nothing
 end
 
+@inline function add_castling_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64, king_from::Int, rook_from::Int)::Nothing
+    king_from_bit = bit(king_from)
+    rook_from_bit = bit(rook_from)
 
-function generate_castling_moves!(moves::Vector{Move}, position::Position)
-    moving_color = Int(position.side)
-    opposing_color = 3 - moving_color
+    if ((position.bitboards[KING] & us & king_from_bit) == 0) || ((position.bitboards[ROOK] & us & rook_from_bit) == 0)
+        return nothing
+    end
 
-    occupied = position.bitboards[WHITE_OCCUPANCY] | position.bitboards[BLACK_OCCUPANCY]
+    king_to, rook_to = castling_to(king_from, rook_from)
 
-    if moving_color == WHITE
-        if ((position.castling & CASTLE_WK) != 0) && ((occupied & (bit(5) | bit(6))) == 0) && !is_attacked(position, 4, opposing_color) && !is_attacked(position, 5, opposing_color)
-            push!(moves, Move(0x04, 0x06, flag.CASTLE, 0))
-        end
-
-        if ((position.castling & CASTLE_WQ) != 0) && ((occupied & (bit(1) | bit(2) | bit(3))) == 0) && !is_attacked(position, 4, opposing_color) && !is_attacked(position, 3, opposing_color)
-            push!(moves, Move(0x04, 0x02, flag.CASTLE, 0))
-        end
+    if king_from == king_to
+        king_between = UInt64(0)
     else
-        if ((position.castling & CASTLE_BK) != 0) && ((occupied & (bit(61) | bit(62))) == 0) && !is_attacked(position, 60, opposing_color) && !is_attacked(position, 61, opposing_color)
-            push!(moves, Move(0x3C, 0x3E, flag.CASTLE, 0))
-        end
+        king_between = @inbounds(BETWEEN[king_from + 1, king_to + 1]) | bit(king_to)
+    end
 
-        if ((position.castling & CASTLE_BQ) != 0) && ((occupied & (bit(57) | bit(58) | bit(59))) == 0) && !is_attacked(position, 60, opposing_color) && !is_attacked(position, 59, opposing_color)
-            push!(moves, Move(0x3C, 0x3A, flag.CASTLE, 0))
+    if rook_from == rook_to
+        rook_between = UInt64(0)
+    else
+        rook_between = @inbounds(BETWEEN[rook_from + 1, rook_to + 1]) | bit(rook_to)
+    end
+
+    obstacles = (king_between | rook_between) & ~(king_from_bit | rook_from_bit)
+
+    if obstacles & occupied != 0
+        return nothing
+    end
+
+    opposing_color = 3 - Int(position.side)
+
+    # Can't castle while in check
+    if is_attacked(position, king_from, opposing_color)
+        return nothing
+    end
+
+    # Can't castle through check
+    obstacles_occupancy = occupied & ~(king_from_bit | rook_from_bit)
+
+    remaining_squares = king_between
+
+    while remaining_squares > 0
+        square = trailing_zeros(remaining_squares)
+        remaining_squares &= remaining_squares - UInt64(1)
+
+        if is_attacked(position, square, opposing_color, obstacles_occupancy)
+            return nothing
         end
     end
+
+    push!(moves, Move(UInt8(king_from), UInt8(king_to), flag.CASTLE, 0))
+    return nothing
+end
+
+@inline function generate_castling_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64)::Nothing
+    if position.side == WHITE
+        if position.castling & CASTLE_WK != 0
+            add_castling_moves!(moves, position, us, occupied, 4, 7)
+        end
+
+        if position.castling & CASTLE_WQ != 0
+            add_castling_moves!(moves, position, us, occupied, 4, 0)
+        end
+    else
+        if position.castling & CASTLE_BK != 0
+            add_castling_moves!(moves, position, us, occupied, 60, 63)
+        end
+
+        if position.castling & CASTLE_BQ != 0
+            add_castling_moves!(moves, position, us, occupied, 60, 56)
+        end
+    end
+
+    return nothing
 end

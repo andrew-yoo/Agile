@@ -133,6 +133,27 @@ end
     end
 end
 
+function build_between()
+    between = zeros(UInt64, 64, 64)
+
+    for i in 0:63, j in 0:63
+        if i == j
+            continue
+        end
+
+        if rook_attacks(i, UInt64(0) & bit(j)) != 0
+            between[i+1, j+1] = rook_attacks(i, bit(j)) & rook_attacks(j, bit(i))
+
+        elseif bishop_attacks(i, UInt64(0) & bit(j)) != 0
+            between[i+1, j+1] = bishop_attacks(i, bit(j)) & bishop_attacks(j, bit(i))
+        end
+    end
+
+    return between
+end
+
+const BETWEEN = build_between()
+
 const KNIGHT_DELTAS = ((1,2),(2,1),(2,-1),(1,-2),(-1,-2),(-2,-1),(-2,1),(-1,2))
 const KING_DELTAS = ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1))
 
