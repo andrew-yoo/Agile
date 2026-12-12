@@ -1,49 +1,51 @@
 function is_attacked(position::Position, target_square::Int, attacking_color::Int)::Bool
+    occupied = position.bitboards[WHITE_OCCUPANCY] | position.bitboards[BLACK_OCCUPANCY]
+
+    return is_attacked(position, target_square, attacking_color, occupied)
+end
+
+function is_attacked(position::Position, target_square::Int, attacking_color::Int, occupied::UInt64)::Bool
     bitboards = position.bitboards
 
-    @inbounds begin
-        all_occupied_squares = bitboards[WHITE_OCCUPANCY] | bitboards[BLACK_OCCUPANCY]
-
-        if attacking_color == WHITE
-            attacking_pieces = bitboards[WHITE_OCCUPANCY]
-        else
-            attacking_pieces = bitboards[BLACK_OCCUPANCY]
-        end
-
-        opposite_color = 3 - attacking_color
-
-        # Check pawn attacks
-        pawn_attackers = PAWN_ATTACKS[opposite_color][target_square + 1] & bitboards[PAWN] & attacking_pieces
-        if pawn_attackers != 0
-            return true
-        end
-
-        # Check knight attacks
-        knight_attackers = KNIGHT_ATTACKS[target_square + 1] & bitboards[KNIGHT] & attacking_pieces
-        if knight_attackers != 0
-            return true
-        end
-
-        # Check king attacks
-        king_attackers = KING_ATTACKS[target_square + 1] & bitboards[KING] & attacking_pieces
-        if king_attackers != 0
-            return true
-        end
-
-        # Check rook/queen attacks
-        rook_attackers = rook_attacks(target_square, all_occupied_squares) & (bitboards[ROOK] | bitboards[QUEEN]) & attacking_pieces
-        if rook_attackers != 0
-            return true
-        end
-
-        # Check bishop/queen attacks
-        bishop_attackers = bishop_attacks(target_square, all_occupied_squares) & (bitboards[BISHOP] | bitboards[QUEEN]) & attacking_pieces
-        if bishop_attackers != 0
-            return true
-        end
-
-        return false
+    if attacking_color == WHITE
+        attackers = bitboards[WHITE_OCCUPANCY]
+    else
+        attackers = bitboards[BLACK_OCCUPANCY]
     end
+
+    opposing_color = 3 - attacking_color
+
+    pawn_attackers = (PAWN_ATTACKS[opposing_color][target_square + 1]) & bitboards[PAWN] & attackers
+
+    if pawn_attackers > 0
+        return true
+    end
+
+    knight_attackers = (KNIGHT_ATTACKS[target_square + 1]) & bitboards[KNIGHT] & attackers
+    
+    if knight_attackers > 0
+        return true
+    end
+
+    king_attackers = (KING_ATTACKS[target_square + 1]) & bitboards[KING] & attackers
+
+    if king_attackers > 0
+        return true
+    end
+
+    rook_attackers = rook_attacks(target_square, occupied) & (bitboards[ROOK] | bitboards[QUEEN]) & attackers
+
+    if rook_attackers > 0
+        return true
+    end
+
+    bishop_attackers = bishop_attacks(target_square, occupied) & (bitboards[BISHOP] | bitboards[QUEEN]) & attackers
+
+    if bishop_attackers > 0
+        return true
+    end
+
+    return false
 end
 
 @inline function king_square(position::Position, color::Int)::Int
@@ -83,10 +85,82 @@ function make_move(position::Position, move::Move)::Position
     from_bit = bit(from_square)
     to_bit = bit(to_square)
 
+    if  move.flag == flag.CASTLE
+        king_from, rook_from = from_square, to_square
+        king_to, rook_to = castling_to(king_from, rook_from)
+
+        king_from_bit = bit(king_from)
+        king_to_bit = bit(king_to)
+        rook_from_bit = bit(rook_from)
+        rook_to_bit = bit(rook_to)
+
+        king_bitboard = (bitboards[KING] & ~king_from_bit) | king_to_bit
+        rook_bitboard = (bitboards[ROOK] & ~rook_from_bit) | rook_to_bit
+        occupancies = (bitboards[moving_occupancy_index] & ~(king_from_bit | rook_from_bit)) | (king_to_bit | rook_to_bit)
+
+        # Update bitboards
+        bitboards = setindex(bitboards, king_bitboard, KING)
+        bitboards = setindex(bitboards, rook_bitboard, ROOK)
+        bitboards = setindex(bitboards, occupancies, moving_occupancy_index)
+        
+        # Update mailbox
+        mailbox = setindex(mailbox, EMPTY, king_from + 1)
+        mailbox = setindex(mailbox, EMPTY, rook_from + 1)
+        mailbox = setindex(mailbox, UInt8(KING), king_to + 1)
+        mailbox = setindex(mailbox, UInt8(ROOK), rook_to + 1)
+
+        castling = position.castling
+
+        if moving_color == WHITE
+            castling &= ~(CASTLE_WK | CASTLE_WQ)
+        else
+            castling &= ~(CASTLE_BK | CASTLE_BQ)
+        end
+
+        hash = position.hash ⊻ ZOBRIST_SIDE
+
+        old_rights = position.castling & ~castling
+
+        for (i, right) in enumerate(CASTLE_RIGHTS)
+            if old_rights & right != 0
+                hash ⊻= ZOBRIST_CASTLE[i]
+            end
+        end
+
+        if position.ep != NO_SQUARE
+            hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
+        end
+
+        hash ⊻= ZOBRIST_PIECES[moving_color, KING, king_from + 1]
+        hash ⊻= ZOBRIST_PIECES[moving_color, KING, king_to + 1]
+        hash ⊻= ZOBRIST_PIECES[moving_color, ROOK, rook_from + 1]
+        hash ⊻= ZOBRIST_PIECES[moving_color, ROOK, rook_to + 1]
+
+        halfmove_clock = position.halfmove + UInt16(1)
+        
+        if moving_color == WHITE
+            fullmove_number = position.fullmove
+        else
+            fullmove_number = position.fullmove + UInt16(1)
+        end
+
+        return Position(
+            bitboards,
+            UInt8(opposing_color),
+            castling,
+            position.castle_rook_squares,
+            NO_SQUARE,
+            halfmove_clock,
+            fullmove_number,
+            mailbox,
+            hash
+        )
+    end
+
     moving_piece = Int(mailbox[from_square + 1])
     captured_piece = Int(mailbox[to_square + 1])
 
-    # 1. Handle captures
+    # Handle captures
     if move.flag == flag.EP
         if moving_color == WHITE
             captured_pawn_square = to_square - 8
@@ -120,7 +194,7 @@ function make_move(position::Position, move::Move)::Position
         bitboards = setindex(bitboards, updated_opposing_occupancy, opposing_occupancy_index)
     end
 
-    # 2. Move the piece
+    # Move the piece
     updated_piece_bitboard = (bitboards[moving_piece] & ~from_bit) | to_bit
 
     bitboards = setindex(bitboards, updated_piece_bitboard, moving_piece)
@@ -133,7 +207,7 @@ function make_move(position::Position, move::Move)::Position
 
     mailbox = setindex(mailbox, EMPTY, from_square + 1)
 
-    # 3. Handle promotions
+    # Handle promotions
     is_promotion = (flag.PROMO_N <= move.flag <= flag.PROMO_Q)
 
     if is_promotion
@@ -153,52 +227,8 @@ function make_move(position::Position, move::Move)::Position
         mailbox = setindex(mailbox, UInt8(promoted_piece), to_square + 1)
     end
 
-    # 4. Move rook during castling
-    if move.flag == flag.CASTLE
-        rook_from_square = 0
-        rook_to_square = 0
-
-        if to_square == 6
-            # White O-O
-            rook_from_square = 7
-            rook_to_square = 5
-
-        elseif to_square == 2
-            # White O-O-O
-            rook_from_square = 0
-            rook_to_square = 3
-
-        elseif to_square == 62
-            # Black O-O
-            rook_from_square = 63
-            rook_to_square = 61
-
-        elseif to_square == 58
-            # Black O-O-O
-            rook_from_square = 56
-            rook_to_square = 59
-        end
-
-        rook_from_bit = bit(rook_from_square)
-        rook_to_bit = bit(rook_to_square)
-
-        # Move rook on rook bitboard
-        updated_rook_bitboard = (bitboards[ROOK] & ~rook_from_bit) | rook_to_bit
-
-        bitboards = setindex(bitboards, updated_rook_bitboard, ROOK)
-
-        # Move rook on occupancy bitboard
-        updated_moving_occupancy = (bitboards[moving_occupancy_index] & ~rook_from_bit) | rook_to_bit
-
-        bitboards = setindex(bitboards, updated_moving_occupancy, moving_occupancy_index)
-
-        # Update rook on mailbox
-        mailbox = setindex(mailbox, EMPTY, rook_from_square + 1)
-        mailbox = setindex(mailbox, UInt8(ROOK), rook_to_square + 1)
-    end
-
-    # 5. Update castling rights
-    castling_rights = UInt8(position.castling)
+    # Update castling rights
+    castling_rights = position.castling
     
     # Moving the king revokes both castling rights
     if moving_piece == KING
@@ -209,23 +239,26 @@ function make_move(position::Position, move::Move)::Position
         end
     end
 
-    # Moving a rook revokes only one castling right
-    rook_start_squares = ((0,  CASTLE_WQ), (7,  CASTLE_WK), (56, CASTLE_BQ), (63, CASTLE_BK))
+    for (i, right) in enumerate(CASTLE_RIGHTS)
+        if (castling_rights & right) == 0
+            continue
+        end
 
-    for (rook_square, castling_right) in rook_start_squares
-        if from_square == rook_square || to_square == rook_square
-            castling_rights &= ~castling_right
+        rook_square = Int(position.castle_rook_squares[i])
+
+        if (from_square == rook_square) || (to_square == rook_square)
+            castling_rights &= ~right
         end
     end
 
-    # 6. Set en passant square if applicable
+    # Set en passant square (if applicable)
     en_passant_square = NO_SQUARE
 
     if (moving_piece == PAWN) && (abs(to_square - from_square) == 16)
         en_passant_square = UInt8((from_square + to_square) >> 1)
     end
 
-    # 7. Update move counters
+    # Update move counters
     if (moving_piece == PAWN) || (captured_piece != EMPTY) || (move.flag == flag.EP)
         halfmove_clock = UInt16(0)
     else
@@ -238,7 +271,7 @@ function make_move(position::Position, move::Move)::Position
         fullmove_number = position.fullmove + UInt16(1)
     end
 
-    # 8. Update hash
+    # Update hash
     new_hash = position.hash
     new_hash ⊻= ZOBRIST_SIDE
 
@@ -275,16 +308,11 @@ function make_move(position::Position, move::Move)::Position
         new_hash ⊻= ZOBRIST_PIECES[moving_color, promoted_piece, to_square + 1]
     end
 
-    if move.flag == flag.CASTLE
-        new_hash ⊻= ZOBRIST_PIECES[moving_color, ROOK, rook_from_square + 1]
-        new_hash ⊻= ZOBRIST_PIECES[moving_color, ROOK, rook_to_square + 1]
-    end
-
-
     return Position(
         bitboards, 
         UInt8(opposing_color),
         castling_rights,
+        position.castle_rook_squares,
         en_passant_square,
         halfmove_clock,
         fullmove_number,
@@ -303,6 +331,7 @@ end
         position.bitboards,
         UInt8(3) - position.side,
         position.castling,
+        position.castle_rook_squares,
         NO_SQUARE,
         position.halfmove,
         position.fullmove,

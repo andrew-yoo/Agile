@@ -16,7 +16,7 @@ function workload()
     Agile.move_to_uci(Agile.generate_moves(pos)[1])
 
     # Move formatting edge cases (castling, promotion).
-    Agile.move_to_uci(Agile.Move(0x04, 0x06, Agile.flag.CASTLE, 0))
+    Agile.move_to_uci(Agile.Move(0x04, 0x07, Agile.flag.CASTLE, 0))
     Agile.move_to_uci(Agile.Move(0x34, 0x3C, Agile.flag.PROMO_Q, 0))
 
     # UCI stuff
@@ -26,6 +26,11 @@ function workload()
     Agile.score_string(Agile.MATE - 1)
     Agile.parse_go_limits(pos, ["go", "depth", "3"])
     Agile.tt_hashfull()
+
+    # DFRC
+    Agile.DFRC[] = true
+    Agile.move_to_uci(Agile.Move(0x04, 0x07, Agile.flag.CASTLE, 0))
+    Agile.DFRC[] = false
 
     task = Agile.handle_go(pos, UInt64[pos.hash], ["go", "depth", "1"])
 

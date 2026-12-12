@@ -1,4 +1,4 @@
-# BMI2 instructions found here: https://discourse.julialang.org/t/bit-manipulation-instruction-set/5368/4
+# BMI2 instructions forum post https://discourse.julialang.org/t/bit-manipulation-instruction-set/5368/4
 @inline function pext64(x::UInt64, y::UInt64)::UInt64
     return ccall("llvm.x86.bmi.pext.64", llvmcall, UInt64, (UInt64, UInt64), x, y)
 end
@@ -18,7 +18,6 @@ function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
         while (0 <= file < 8) && (0 <= rank < 8)
             target_square = 8 * rank + file
 
-            # Add the target square to the attacks bitboard
             attacks |= bit(target_square)
 
             # If the square is occupied, then the piece can't move any further
@@ -68,7 +67,6 @@ function build_slider_table(directions)
     offsets = Vector{Int}(undef, 64)
 
     for square in 0:63
-        # Julia uses 1-based indexing
         offsets[square + 1] = length(table) + 1
 
         # The occupancy squares that can affect this slider
@@ -76,7 +74,7 @@ function build_slider_table(directions)
 
         number_of_occupancies = Int(1) << count_ones(mask)
 
-        # Preallocate results for every possible occupancy
+        # Preallocate results for every occupancy
         entries = zeros(UInt64, number_of_occupancies)
 
         occupancy_subset = zero(UInt64)
@@ -133,6 +131,27 @@ end
         return BISHOP_TABLE[table_index]
     end
 end
+
+function build_between()
+    between = zeros(UInt64, 64, 64)
+
+    for i in 0:63, j in 0:63
+        if i == j
+            continue
+        end
+
+        if rook_attacks(i, UInt64(0) & bit(j)) != 0
+            between[i+1, j+1] = rook_attacks(i, bit(j)) & rook_attacks(j, bit(i))
+
+        elseif bishop_attacks(i, UInt64(0) & bit(j)) != 0
+            between[i+1, j+1] = bishop_attacks(i, bit(j)) & bishop_attacks(j, bit(i))
+        end
+    end
+
+    return between
+end
+
+const BETWEEN = build_between()
 
 const KNIGHT_DELTAS = ((1,2),(2,1),(2,-1),(1,-2),(-1,-2),(-2,-1),(-2,1),(-1,2))
 const KING_DELTAS = ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1))

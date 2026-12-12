@@ -366,7 +366,7 @@ end
     elseif move.flag == flag.CASTLE
         # promo empty, type 2
         vf_flag = UInt16(0x8000)
-        to = UInt16(castle_rook_to(Int(move.to)))
+        to = UInt16(move.to)
 
     elseif move.flag == flag.PROMO_N
         # promo 0, type 3
@@ -395,8 +395,11 @@ end
     piece_type = UInt8(piece - 1)
 
     if piece == ROOK
-        if ((square == 0) && ((position.castling & CASTLE_WQ) != 0)) || ((square == 7) && ((position.castling & CASTLE_WK) != 0)) || ((square == 56) && ((position.castling & CASTLE_BQ) != 0)) || ((square == 63) && ((position.castling & CASTLE_BK) != 0))
-            piece_type = 0x06
+        for (i, right) in enumerate(CASTLE_RIGHTS)
+            if (position.castling & right != 0) && (Int(position.castle_rook_squares[i]) == square)
+                piece_type = 0x06
+                break
+            end
         end
     end
 

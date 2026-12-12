@@ -1,3 +1,5 @@
+const DFRC = Ref(false)
+
 function square_string(square::Int)
     file = Char(Int('a') + (Int(square) & 7))
     rank = Char(Int('1') + (Int(square) >> 3))
@@ -23,8 +25,17 @@ function promo_flag(char::Char)
 end
 
 function move_to_uci(move::Move)
-    from_square = square_string(Int(move.from))
-    to_square = square_string(Int(move.to))
+    from_square = Int(move.from)
+    to_square = Int(move.to)
+
+    if move.flag == flag.CASTLE
+        if DFRC[]
+            return square_string(from_square) * square_string(to_square)
+        else
+            king_to, rook_to = castling_to(from_square, to_square)
+            return square_string(from_square) * square_string(king_to)
+        end
+    end
 
     promotion_suffix = ""
 
@@ -38,7 +49,7 @@ function move_to_uci(move::Move)
         promotion_suffix = "q"
     end
 
-    return from_square * to_square * promotion_suffix
+    return square_string(from_square) * square_string(to_square) * promotion_suffix
 end
 
 function parse_uci_move(position::Position, s::AbstractString)
@@ -64,7 +75,18 @@ function parse_uci_move(position::Position, s::AbstractString)
     moving_side = Int(position.side)
 
     for move in generate_moves(position)
-        if (move.from != from_square) || (move.to != to_square)
+        if move.from != from_square
+            continue
+        end
+
+        if move.flag == flag.CASTLE
+            king_to, rook_to = castling_to(Int(move.from), Int(move.to))
+
+            if (move.to != to_square) && (king_to != to_square)
+                continue
+            end
+
+        elseif move.to != to_square
             continue
         end
 

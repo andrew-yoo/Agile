@@ -160,25 +160,6 @@ function nnue_rebuild!(accumulator::Accumulator, position::Position, net::NNUE):
     return nothing
 end
 
-function nnue_castle(to::Int)::Tuple{Int, Int}
-    if to == 6
-        # White O-O
-        return (7,5)
-
-    elseif to == 2
-        # White O-O-O
-        return (0,3)
-    
-    elseif to == 62
-        # Black O-O
-        return (63,61)
-    
-    else
-        # Black O-O-O
-        return (56, 59)
-    end
-end
-
 function nnue_move!(accumulator::Accumulator, position::Position, net::NNUE, move::Move, sign::Int)::Nothing
     moving_color = Int(position.side)
     opposing_color = 3 - moving_color
@@ -199,10 +180,17 @@ function nnue_move!(accumulator::Accumulator, position::Position, net::NNUE, mov
         nnue_update_piece!(accumulator, net, Int(PAWN), opposing_color, captured_pawn_square, - sign)
     
     elseif move.flag == flag.CASTLE
-        rook_from, rook_to = nnue_castle(to)
+        king_from = from
+        rook_from = to
+
+        king_to, rook_to = castling_to(king_from, rook_from)
 
         nnue_update_piece!(accumulator, net, Int(ROOK), moving_color, rook_from, - sign)
         nnue_update_piece!(accumulator, net, Int(ROOK), moving_color, rook_to, sign)
+        nnue_update_piece!(accumulator, net, Int(KING), moving_color, king_to, sign)
+
+        accumulator.valid = true
+        return nothing
 
     elseif move.flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R, flag.PROMO_Q)
         captured_piece = Int(position.mailbox[to + 1])
