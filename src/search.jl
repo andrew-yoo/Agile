@@ -492,6 +492,10 @@ end
 @inline function is_quiet_move(position::Position, move::Move)::Bool
     move_flag = move.flag
 
+    if move.flag == flag.CASTLE
+        return true
+    end
+
     if (move_flag == flag.EP) || (move_flag == flag.PROMO_N) || (move_flag == flag.PROMO_B) || (move_flag == flag.PROMO_R) || (move_flag == flag.PROMO_Q)
         return false
     end
@@ -528,7 +532,10 @@ function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE
 
     move_flag = move.flag
 
-    if move_flag == flag.EP
+    if move_flag == flag.CASTLE
+        # When castling king "captures" rook
+        victim = EMPTY
+    elseif move_flag == flag.EP
         victim = Int(PAWN)
     else
         victim = Int(position.mailbox[move.to + 1])

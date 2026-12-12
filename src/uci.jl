@@ -240,6 +240,7 @@ function uci_loop()
             println("id author $AUTHOR_STRING")
             println("option name Hash type spin default $(HASH_STRINGS[1]) min $(HASH_STRINGS[2]) max $(HASH_STRINGS[3])")
             println("option name NetFile type string default net.agile")
+            println("option name UCI_Chess960 type check default false")
             println("uciok")
             flush(stdout)
 
@@ -271,6 +272,10 @@ function uci_loop()
                         catch
                             println("info string NNUE loading failed")
                         end
+                    end
+                elseif name == "UCI_Chess960"
+                    if value == "true"
+                        DFRC[] = true
                     end
                 end
             end

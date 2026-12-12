@@ -258,7 +258,7 @@ end
         end
     end
 
-    push!(moves, Move(UInt8(king_from), UInt8(king_to), flag.CASTLE, 0))
+    push!(moves, Move(UInt8(king_from), UInt8(rook_from), flag.CASTLE, 0))
     return nothing
 end
 
