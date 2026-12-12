@@ -263,22 +263,28 @@ end
 end
 
 @inline function generate_castling_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64)::Nothing
+    king_from = king_square(position, Int(position.side))
+
     if position.side == WHITE
-        if position.castling & CASTLE_WK != 0
-            add_castling_moves!(moves, position, us, occupied, 4, 7)
-        end
-
-        if position.castling & CASTLE_WQ != 0
-            add_castling_moves!(moves, position, us, occupied, 4, 0)
-        end
+        indexes = (1,2)
     else
-        if position.castling & CASTLE_BK != 0
-            add_castling_moves!(moves, position, us, occupied, 60, 63)
+        indexes = (3,4)
+    end
+
+    for index in indexes
+        right = CASTLE_RIGHTS[index]
+
+        if position.castling & right == 0
+            continue
         end
 
-        if position.castling & CASTLE_BQ != 0
-            add_castling_moves!(moves, position, us, occupied, 60, 56)
+        rook_from = Int(position.castle_rook_squares[index])
+
+        if rook_from == NO_SQUARE
+            continue
         end
+
+        add_castling_moves!(moves, position, us, occupied, king_from, rook_from)
     end
 
     return nothing

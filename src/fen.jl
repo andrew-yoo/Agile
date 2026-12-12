@@ -66,19 +66,77 @@ function parse_fen(fen::String)::Position
         side = BLACK
     end
 
-    # Castling rightsS
+    # Castling rights
     castling = UInt8(0)
-    if occursin("K", parts[3])
-        castling |= CASTLE_WK
-    end
-    if occursin("Q", parts[3])
-        castling |= CASTLE_WQ
-    end
-    if occursin("k", parts[3])
-        castling |= CASTLE_BK
-    end
-    if occursin("q", parts[3])
-        castling |= CASTLE_BQ
+    
+    castle_rook_squares = (NO_SQUARE, NO_SQUARE, NO_SQUARE, NO_SQUARE)
+
+    white_king = trailing_zeros(bitboards[KING] & bitboards[WHITE_OCCUPANCY])
+    black_king = trailing_zeros(bitboards[KING] & bitboards[BLACK_OCCUPANCY])
+    
+    white_rooks_home = bitboards[ROOK] & bitboards[WHITE_OCCUPANCY] & RANK_1
+    black_rooks_home = bitboards[ROOK] & bitboards[BLACK_OCCUPANCY] & RANK_8
+
+    # Supports standard chess FENs as well as Shredder FENs for DFRC
+
+    for right in parts[3]
+        if right == '-'
+            break
+
+        elseif right == 'K'
+            square = outermost_rook(white_king, white_rooks_home, true)
+
+            if square >= 0
+                castling |= CASTLE_WK
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 1)
+            end
+
+        elseif right == 'Q'
+            square = outermost_rook(white_king, white_rooks_home, false)
+
+            if square >= 0
+                castling |= CASTLE_WQ
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 2)
+            end
+
+        elseif right == 'k'
+            square = outermost_rook(black_king, black_rooks_home, true)
+
+            if square >= 0
+                castling |= CASTLE_BK
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 3)
+            end
+
+        elseif right == 'q'
+            square = outermost_rook(black_king, black_rooks_home, false)
+
+            if square >= 0
+                castling |= CASTLE_BQ
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 4)
+            end
+        
+        elseif 'A' <= right <= 'H'
+            square = Int(right - 'A')
+
+            if square > (white_king & 7)
+                castling |= CASTLE_WK
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 1)
+            else
+                castling |= CASTLE_WQ
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 2)
+            end
+        
+        elseif 'a' <= right <= 'h'
+            square = 56 + Int(right - 'a')
+
+            if square > black_king
+                castling |= CASTLE_BK
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 3)
+            else
+                castling |= CASTLE_BQ
+                castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 4)
+            end
+        end
     end
 
     # En passant
@@ -98,6 +156,7 @@ function parse_fen(fen::String)::Position
         SVector{8, UInt64}(bitboards),
         UInt8(side),
         castling,
+        castle_rook_squares,
         ep,
         halfmove_clock,
         fullmove_number,
@@ -109,10 +168,37 @@ function parse_fen(fen::String)::Position
         p.bitboards,
         p.side,
         p.castling,
+        p.castle_rook_squares,
         p.ep,
         p.halfmove,
         p.fullmove,
         p.mailbox,
         compute_hash(p),
     )
+end
+
+function outermost_rook(king::Int, rooks::UInt64, kingside::Bool)
+    rank = king & ~7
+    
+    king_file = king & 7
+
+    if kingside
+        for δ in 7:-1:(king_file + 1)
+            square = rank + δ
+
+            if rooks & bit(square) != 0
+                return square
+            end
+        end
+    else
+        for δ in 0:(king_file - 1)
+            square = rank + δ
+
+            if rooks & bit(square) != 0
+                return square
+            end
+        end
+    end
+
+    return -1
 end

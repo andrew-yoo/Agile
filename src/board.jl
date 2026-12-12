@@ -200,7 +200,7 @@ function make_move(position::Position, move::Move)::Position
     end
 
     # 5. Update castling rights
-    castling_rights = UInt8(position.castling)
+    castling_rights = position.castling
     
     # Moving the king revokes both castling rights
     if moving_piece == KING
@@ -211,12 +211,15 @@ function make_move(position::Position, move::Move)::Position
         end
     end
 
-    # Moving a rook revokes only one castling right
-    rook_start_squares = ((0,  CASTLE_WQ), (7,  CASTLE_WK), (56, CASTLE_BQ), (63, CASTLE_BK))
+    for (i, right) in enumerate(CASTLE_RIGHTS)
+        if (castling_rights & right) == 0
+            continue
+        end
 
-    for (rook_square, castling_right) in rook_start_squares
-        if from_square == rook_square || to_square == rook_square
-            castling_rights &= ~castling_right
+        rook_square = Int(position.castle_rook_squares[i])
+
+        if (from_square == rook_square) || (to_square == rook_square)
+            castling_rights &= ~right
         end
     end
 
@@ -287,6 +290,7 @@ function make_move(position::Position, move::Move)::Position
         bitboards, 
         UInt8(opposing_color),
         castling_rights,
+        position.castle_rook_squares,
         en_passant_square,
         halfmove_clock,
         fullmove_number,
@@ -305,6 +309,7 @@ end
         position.bitboards,
         UInt8(3) - position.side,
         position.castling,
+        position.castle_rook_squares,
         NO_SQUARE,
         position.halfmove,
         position.fullmove,

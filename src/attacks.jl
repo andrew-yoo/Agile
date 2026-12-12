@@ -1,4 +1,4 @@
-# BMI2 instructions found here: https://discourse.julialang.org/t/bit-manipulation-instruction-set/5368/4
+# BMI2 instructions forum post https://discourse.julialang.org/t/bit-manipulation-instruction-set/5368/4
 @inline function pext64(x::UInt64, y::UInt64)::UInt64
     return ccall("llvm.x86.bmi.pext.64", llvmcall, UInt64, (UInt64, UInt64), x, y)
 end
@@ -67,7 +67,6 @@ function build_slider_table(directions)
     offsets = Vector{Int}(undef, 64)
 
     for square in 0:63
-        # Julia uses 1-based indexing
         offsets[square + 1] = length(table) + 1
 
         # The occupancy squares that can affect this slider
@@ -75,7 +74,7 @@ function build_slider_table(directions)
 
         number_of_occupancies = Int(1) << count_ones(mask)
 
-        # Preallocate results for every possible occupancy
+        # Preallocate results for every occupancy
         entries = zeros(UInt64, number_of_occupancies)
 
         occupancy_subset = zero(UInt64)
