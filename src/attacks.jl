@@ -21,7 +21,7 @@ function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
             attacks |= bit(target_square)
 
             # If the square is occupied, then the piece can't move any further
-            if (occupancy & bit(target_square)) != UInt64(0)
+            if (occupancy & bit(target_square)) ≠ UInt64(0)
                 break
             end
         
@@ -140,10 +140,10 @@ function build_between()
             continue
         end
 
-        if rook_attacks(i, UInt64(0) & bit(j)) != 0
+        if rook_attacks(i, UInt64(0) & bit(j)) ≠ 0
             between[i+1, j+1] = rook_attacks(i, bit(j)) & rook_attacks(j, bit(i))
 
-        elseif bishop_attacks(i, UInt64(0) & bit(j)) != 0
+        elseif bishop_attacks(i, UInt64(0) & bit(j)) ≠ 0
             between[i+1, j+1] = bishop_attacks(i, bit(j)) & bishop_attacks(j, bit(i))
         end
     end

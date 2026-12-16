@@ -122,12 +122,12 @@ function make_move(position::Position, move::Move)::Position
         old_rights = position.castling & ~castling
 
         for (i, right) in enumerate(CASTLE_RIGHTS)
-            if old_rights & right != 0
+            if old_rights & right ≠ 0
                 hash ⊻= ZOBRIST_CASTLE[i]
             end
         end
 
-        if position.ep != NO_SQUARE
+        if position.ep ≠ NO_SQUARE
             hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
         end
 
@@ -182,7 +182,7 @@ function make_move(position::Position, move::Move)::Position
 
         # Remove captured pawn from mailbox
         mailbox = setindex(mailbox, EMPTY, captured_pawn_square + 1)
-    elseif captured_piece != EMPTY
+    elseif captured_piece ≠ EMPTY
         # Remove captured piece from its bitboard
         captured_piece_bitboard = bitboards[captured_piece] & ~to_bit
 
@@ -259,7 +259,7 @@ function make_move(position::Position, move::Move)::Position
     end
 
     # Update move counters
-    if (moving_piece == PAWN) || (captured_piece != EMPTY) || (move.flag == flag.EP)
+    if (moving_piece == PAWN) || (captured_piece ≠ EMPTY) || (move.flag == flag.EP)
         halfmove_clock = UInt16(0)
     else
         halfmove_clock = position.halfmove + UInt16(1)
@@ -276,20 +276,20 @@ function make_move(position::Position, move::Move)::Position
     new_hash ⊻= ZOBRIST_SIDE
 
     for (right, key_index) in ((CASTLE_WK, 1),(CASTLE_WQ, 2),(CASTLE_BK, 3),(CASTLE_BQ, 4))
-        if Int(position.castling & right) != 0
+        if Int(position.castling & right) ≠ 0
             new_hash ⊻= ZOBRIST_CASTLE[key_index]
         end
 
-        if Int(castling_rights & right) != 0
+        if Int(castling_rights & right) ≠ 0
             new_hash ⊻= ZOBRIST_CASTLE[key_index]
         end
     end
 
-    if position.ep != NO_SQUARE
+    if position.ep ≠ NO_SQUARE
         new_hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
     end
 
-    if en_passant_square != NO_SQUARE
+    if en_passant_square ≠ NO_SQUARE
         new_hash ⊻= ZOBRIST_EP_FILE[(Int(en_passant_square) & 7) + 1]
     end
 
@@ -299,7 +299,7 @@ function make_move(position::Position, move::Move)::Position
     if move.flag == flag.EP
         new_hash ⊻= ZOBRIST_PIECES[opposing_color, PAWN, captured_pawn_square + 1]
 
-    elseif captured_piece != EMPTY
+    elseif captured_piece ≠ EMPTY
         new_hash ⊻= ZOBRIST_PIECES[opposing_color, captured_piece, to_square + 1]
     end
 
@@ -323,7 +323,7 @@ end
 @inline function make_null_move(position::Position)::Position
     new_hash = position.hash ⊻ ZOBRIST_SIDE
 
-    if position.ep != NO_SQUARE
+    if position.ep ≠ NO_SQUARE
         new_hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
     end
 
@@ -351,5 +351,5 @@ end
 
     non_pawns = position.bitboards[KNIGHT] | position.bitboards[BISHOP] | position.bitboards[ROOK] | position.bitboards[QUEEN]
 
-    return (non_pawns & position.bitboards[occupancy]) != 0
+    return (non_pawns & position.bitboards[occupancy]) ≠ 0
 end

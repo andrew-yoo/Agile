@@ -78,7 +78,7 @@ function read_nnue(file_path::String)::NNUE
     b1 = values[offset]
     offset += 1
 
-    if offset - 1 != 771 * hidden + 1
+    if offset - 1 ≠ 771 * hidden + 1
         error("")
     end
 
@@ -125,7 +125,7 @@ end
 function nnue_rebuild!(accumulator::Accumulator, position::Position, net::NNUE)::Nothing
     hidden = net.hidden_layer
 
-    if length(accumulator.white) != hidden
+    if length(accumulator.white) ≠ hidden
         resize!(accumulator.white, hidden)
         resize!(accumulator.black, hidden)
     end
@@ -145,7 +145,7 @@ function nnue_rebuild!(accumulator::Accumulator, position::Position, net::NNUE):
         for piece in 1:6
             piece_occupancy = position.bitboards[piece] & occupancy
 
-            while piece_occupancy != 0
+            while piece_occupancy ≠ 0
                 square = trailing_zeros(piece_occupancy)
 
                 piece_occupancy &= piece_occupancy - UInt64(1)
@@ -195,7 +195,7 @@ function nnue_move!(accumulator::Accumulator, position::Position, net::NNUE, mov
     elseif move.flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R, flag.PROMO_Q)
         captured_piece = Int(position.mailbox[to + 1])
 
-        if captured_piece != EMPTY
+        if captured_piece ≠ EMPTY
             nnue_update_piece!(accumulator, net, captured_piece, opposing_color, to, - sign)
         end
 
@@ -209,7 +209,7 @@ function nnue_move!(accumulator::Accumulator, position::Position, net::NNUE, mov
     else
         captured_piece = Int(position.mailbox[to + 1])
 
-        if captured_piece != EMPTY
+        if captured_piece ≠ EMPTY
             nnue_update_piece!(accumulator, net, captured_piece, opposing_color, to, - sign)
         end
     end
@@ -236,7 +236,7 @@ function evaluate_nnue(position::Position)::Int
 end
 
 function evaluate_nnue(position::Position, accumulator::Accumulator, net::NNUE)::Int
-    if !accumulator.valid || length(accumulator.white) != net.hidden_layer
+    if !accumulator.valid || length(accumulator.white) ≠ net.hidden_layer
         nnue_rebuild!(accumulator, position, net)
     end
 

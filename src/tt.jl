@@ -91,7 +91,7 @@ function tt_store!(key::UInt64, move::Union{Nothing,Move}, score::Int, static_ev
         packed = pack_move(move)
     end
 
-    if entry.depth < depth || tt_generation(entry.flags) != TT.generation
+    if entry.depth < depth || tt_generation(entry.flags) ≠ TT.generation
         safe_score = Int16(clamp(adjusted, - 32767, 32767))
         safe_eval = Int16(clamp(static_eval, - 32767, 32767))
         @inbounds TT.entries[index] = TTEntry(key, packed, safe_score, safe_eval, UInt8(depth), tt_flags(bound, TT.generation, is_pv))
@@ -111,7 +111,7 @@ function tt_hashfull()::Int
     @inbounds for i in 1:sample
         entry = TT.entries[i]
 
-        if (entry.key != 0) && (tt_generation(entry.flags) == generation)
+        if (entry.key ≠ 0) && (tt_generation(entry.flags) == generation)
             used += 1
         end
     end

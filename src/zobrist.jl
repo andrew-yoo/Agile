@@ -25,8 +25,8 @@ function compute_hash(position::Position)::UInt64
     @inbounds for square in 0:63
         piece = Int(position.mailbox[square + 1])
 
-        if piece != EMPTY
-            if bit(square) & position.bitboards[WHITE_OCCUPANCY] != 0
+        if piece ≠ EMPTY
+            if bit(square) & position.bitboards[WHITE_OCCUPANCY] ≠ 0
                 color = WHITE
             else
                 color = BLACK
@@ -37,12 +37,12 @@ function compute_hash(position::Position)::UInt64
     end
 
     for (right, key_index) in ((CASTLE_WK, 1), (CASTLE_WQ, 2), (CASTLE_BK, 3), (CASTLE_BQ, 4))
-        if (position.castling & right) != 0
+        if (position.castling & right) ≠ 0
             hash ⊻= ZOBRIST_CASTLE[key_index]
         end
     end
     
-    if position.ep != NO_SQUARE
+    if position.ep ≠ NO_SQUARE
         hash ⊻= ZOBRIST_EP_FILE[(Int(position.ep) & 7) + 1]
     end
 

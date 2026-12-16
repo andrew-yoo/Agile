@@ -156,7 +156,7 @@ function evaluate_hce(position::Position)::Int
 
         @inbounds for piece in 1:6
             pieces = Ref(bitboards[piece] & bitboards[occupancy])
-            while pieces[] != 0
+            while pieces[] ≠ 0
                 square = pop_lsb!(pieces)
                 index = pst_index(Int(color), square) + 1
                 mg += sign * (MG_PIECE_VALUES[piece] + MG_PST[piece][index])

@@ -396,7 +396,7 @@ end
 
     if piece == ROOK
         for (i, right) in enumerate(CASTLE_RIGHTS)
-            if (position.castling & right != 0) && (Int(position.castle_rook_squares[i]) == square)
+            if (position.castling & right ≠ 0) && (Int(position.castle_rook_squares[i]) == square)
                 piece_type = 0x06
                 break
             end
@@ -418,13 +418,13 @@ function encode_vf_header(position::Position, score::Int16, result::UInt8)::Vect
     index = 0
     occ = occupancy
 
-    while occ != 0
+    while occ ≠ 0
         square = trailing_zeros(occ)
         occ &= occ - UInt64(1)
 
         piece = Int(position.mailbox[square + 1])
         
-        if bitboards[WHITE_OCCUPANCY] & bit(square) != 0
+        if bitboards[WHITE_OCCUPANCY] & bit(square) ≠ 0
             color = Int(WHITE)
         else
             color = Int(BLACK)

@@ -120,7 +120,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         # Pawn SEE
         attacker_bit = attackers_moving & bitboards[PAWN]
 
-        if attacker_bit != 0
+        if attacker_bit ≠ 0
             exchange_balance = see_value(PAWN) - exchange_balance
 
             if exchange_balance < result
@@ -137,7 +137,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         # Knight SEE
         attacker_bit = attackers_moving & bitboards[KNIGHT]
 
-        if attacker_bit != 0
+        if attacker_bit ≠ 0
             exchange_balance = see_value(KNIGHT) - exchange_balance
 
             if exchange_balance < result
@@ -152,7 +152,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         # Bishop SEE
         attacker_bit = attackers_moving & bitboards[BISHOP]
 
-        if attacker_bit != 0
+        if attacker_bit ≠ 0
             exchange_balance = see_value(BISHOP) - exchange_balance
 
             if exchange_balance < result
@@ -169,7 +169,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         # Rook SEE
         attacker_bit = attackers_moving & bitboards[ROOK]
 
-        if attacker_bit != 0
+        if attacker_bit ≠ 0
             exchange_balance = see_value(ROOK) - exchange_balance
 
             if exchange_balance < result
@@ -186,7 +186,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
         # Queen SEE
         attacker_bit = attackers_moving & bitboards[QUEEN]
 
-        if attacker_bit != 0
+        if attacker_bit ≠ 0
             exchange_balance = see_value(QUEEN) - exchange_balance
 
             if exchange_balance < result
@@ -208,12 +208,12 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
             opposing_occupancy = bitboards[WHITE_OCCUPANCY]
         end
         
-        if (attackers & opposing_occupancy) != 0
-            return (result ⊻ 1) != 0
+        if (attackers & opposing_occupancy) ≠ 0
+            return (result ⊻ 1) ≠ 0
         else
-            return result != 0
+            return result ≠ 0
         end
     end
 
-    return result != 0
+    return result ≠ 0
 end

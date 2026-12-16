@@ -55,7 +55,7 @@ end
 function parse_uci_move(position::Position, s::AbstractString)
     len = length(s)
 
-    if (len != 4) && (len != 5)
+    if (len ≠ 4) && (len ≠ 5)
         return nothing
     end
 
@@ -75,28 +75,28 @@ function parse_uci_move(position::Position, s::AbstractString)
     moving_side = Int(position.side)
 
     for move in generate_moves(position)
-        if move.from != from_square
+        if move.from ≠ from_square
             continue
         end
 
         if move.flag == flag.CASTLE
             king_to, rook_to = castling_to(Int(move.from), Int(move.to))
 
-            if (move.to != to_square) && (king_to != to_square)
+            if (move.to ≠ to_square) && (king_to ≠ to_square)
                 continue
             end
 
-        elseif move.to != to_square
+        elseif move.to ≠ to_square
             continue
         end
 
         if is_promotion(move)
             # Flag must match piece
-            if move.flag != promotion_flag
+            if move.flag ≠ promotion_flag
                 continue
             end
         else
-            if promotion_flag != 0x00
+            if promotion_flag ≠ 0x00
                 continue
             end
         end

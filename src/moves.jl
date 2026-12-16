@@ -233,7 +233,7 @@ end
 
     obstacles = (king_between | rook_between) & ~(king_from_bit | rook_from_bit)
 
-    if obstacles & occupied != 0
+    if obstacles & occupied ≠ 0
         return nothing
     end
 

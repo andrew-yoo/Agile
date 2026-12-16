@@ -186,7 +186,7 @@ function outermost_rook(king::Int, rooks::UInt64, kingside::Bool)
         for δ in 7:-1:(king_file + 1)
             square = rank + δ
 
-            if rooks & bit(square) != 0
+            if rooks & bit(square) ≠ 0
                 return square
             end
         end
@@ -194,7 +194,7 @@ function outermost_rook(king::Int, rooks::UInt64, kingside::Bool)
         for δ in 0:(king_file - 1)
             square = rank + δ
 
-            if rooks & bit(square) != 0
+            if rooks & bit(square) ≠ 0
                 return square
             end
         end

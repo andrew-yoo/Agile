@@ -96,7 +96,7 @@ end
 
     # Time limit and `stop` command
     if (context.nodes & 2047) == 2047
-        if (context.deadline != 0) && (time_ns() >= context.deadline)
+        if (context.deadline ≠ 0) && (time_ns() >= context.deadline)
             context.stopped = true
         elseif context.stop[]
             context.stopped = true
@@ -278,7 +278,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
             break
         end
 
-        if (deadline != 0) && (time_ns() >= deadline)
+        if (deadline ≠ 0) && (time_ns() >= deadline)
             break
         end
     end
@@ -551,7 +551,7 @@ function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE
     elseif move_flag in (flag.PROMO_N, flag.PROMO_B, flag.PROMO_R)
         return UNDER_PROMOTIONS
 
-    elseif victim != EMPTY
+    elseif victim ≠ EMPTY
         attacker = Int(position.mailbox[move.from + 1])
 
         # SEE
