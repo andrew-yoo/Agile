@@ -40,7 +40,7 @@ function parse_position(tokens)::Tuple{Position, Vector{UInt64}}
     history = UInt64[position.hash]
 
     # Count moves only if the "moves" string is included
-    if (moves_marker_index <= len) && (tokens[moves_marker_index] == "moves")
+    if (moves_marker_index ≤ len) && (tokens[moves_marker_index] == "moves")
         first_move_index = moves_marker_index + 1
 
         for move_index in first_move_index:length(tokens) 
@@ -206,7 +206,7 @@ end
 
 function score_string(score::Int)
     # Check if forced mate
-    if abs(score) >= MATE - 1000
+    if abs(score) ≥ MATE - 1000
         # Need moves, not plies
         num_moves = (MATE - abs(score) + 1) ÷ 2
         if score > 0
@@ -296,7 +296,7 @@ function uci_loop()
         elseif cmd == "bench"
             stop_search!(true)
 
-            if length(tokens) >= 2
+            if length(tokens) ≥ 2
                 bench(parse(Int, tokens[2]))
             else
                 bench()
@@ -309,7 +309,7 @@ function uci_loop()
         elseif cmd == "perft"
             stop_search!(true)
 
-            if length(tokens) >= 2
+            if length(tokens) ≥ 2
                 depth = parse(Int, tokens[2])
             end
 

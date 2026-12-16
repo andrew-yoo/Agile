@@ -15,7 +15,7 @@ function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
         file = starting_file + file_direction
         rank = starting_rank + rank_direction
 
-        while (0 <= file < 8) && (0 <= rank < 8)
+        while (0 ≤ file < 8) && (0 ≤ rank < 8)
             target_square = 8 * rank + file
 
             attacks |= bit(target_square)
@@ -41,11 +41,11 @@ function relevant_mask(square::Int, directions)::UInt64
         file = starting_file + file_direction
         rank = starting_rank + rank_direction
         
-        while (0 <= file < 8) && (0 <= rank < 8)
+        while (0 ≤ file < 8) && (0 ≤ rank < 8)
             next_file = file + file_direction
             next_rank = rank + rank_direction
 
-            if !((0 <= next_file < 8) && (0 <= next_rank < 8))
+            if !((0 ≤ next_file < 8) && (0 ≤ next_rank < 8))
                 break
             end
 
@@ -167,7 +167,7 @@ function build_leaper(deltas)
             target_file = starting_file + file_delta
             target_rank = starting_rank + rank_delta
 
-            if (0 <= target_file < 8) && (0 <= target_rank < 8)
+            if (0 ≤ target_file < 8) && (0 ≤ target_rank < 8)
                 target_square = 8 * target_rank + target_file
 
                 # Add target square to attacks bitboard
@@ -199,7 +199,7 @@ function build_pawn_attacks(color)
             target_file = starting_file + file_direction
             target_rank = starting_rank + rank_direction
 
-            if (0 <= target_file < 8) && (0 <= target_rank < 8)
+            if (0 ≤ target_file < 8) && (0 ≤ target_rank < 8)
                 target_square = 8 * target_rank + target_file
                 
                 # Add the target square to the attacks bitboard

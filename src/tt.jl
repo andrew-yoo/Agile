@@ -1,6 +1,6 @@
 const TT_BOUND_NONE = 0x00
-const TT_BOUND_LOWER = 0x01 # Fail-high (score >= beta)
-const TT_BOUND_UPPER = 0x02 # Fail-low (score <= alpha)
+const TT_BOUND_LOWER = 0x01 # Fail-high (score ≥ beta)
+const TT_BOUND_UPPER = 0x02 # Fail-low (score ≤ alpha)
 const TT_BOUND_EXACT = 0x03
 
 const TT_NO_MOVE = 0xFFFF

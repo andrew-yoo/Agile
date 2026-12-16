@@ -9,7 +9,7 @@ function is_repetition(history::Vector{UInt64}, root_index::Int, halfmove::Int):
 
     i = n - 2
 
-    while i >= lower
+    while i ≥ lower
         if @inbounds history[i] == current
             if i > root_index
                 return true
@@ -18,7 +18,7 @@ function is_repetition(history::Vector{UInt64}, root_index::Int, halfmove::Int):
             repetitions += 1
 
             # Seen twice before, not including now
-            if repetitions >= 2
+            if repetitions ≥ 2
                 return true
             end
         end

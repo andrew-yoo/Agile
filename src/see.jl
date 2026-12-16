@@ -37,7 +37,7 @@ end
         value = see_value(victim)
     end
 
-    if flag.PROMO_N <= Int(move.flag) <= flag.PROMO_Q
+    if flag.PROMO_N ≤ Int(move.flag) ≤ flag.PROMO_Q
         value += see_value(Int(move.flag)) - see_value(PAWN) # Promoting loses the pawn
     end
 
@@ -46,7 +46,7 @@ end
 
 function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
     if move.flag == flag.CASTLE
-        return threshold <= 0
+        return threshold ≤ 0
     end
 
     from = Int(move.from)
@@ -60,7 +60,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
     end
 
     # Piece is recaptured
-    if flag.PROMO_N <= Int(move.flag) <= flag.PROMO_Q
+    if flag.PROMO_N ≤ Int(move.flag) ≤ flag.PROMO_Q
         next_piece = Int(move.flag)
     else
         next_piece = Int(@inbounds(position.mailbox[from + 1]))
@@ -69,7 +69,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
     exchange_balance = see_value(next_piece) - exchange_balance
     
     # If the balance is ≤ 0, don't need to consider more recaptures
-    if exchange_balance <= 0
+    if exchange_balance ≤ 0
         return true
     end
 

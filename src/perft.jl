@@ -36,7 +36,7 @@ function divide(position::Position, depth::Int)
             continue
         end
 
-        if depth <= 1
+        if depth ≤ 1
             nodes = 1
         else
             nodes = perft(child, depth - 1)

@@ -86,7 +86,7 @@ function parse_fen(fen::String)::Position
         elseif right == 'K'
             square = outermost_rook(white_king, white_rooks_home, true)
 
-            if square >= 0
+            if square ≥ 0
                 castling |= CASTLE_WK
                 castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 1)
             end
@@ -94,7 +94,7 @@ function parse_fen(fen::String)::Position
         elseif right == 'Q'
             square = outermost_rook(white_king, white_rooks_home, false)
 
-            if square >= 0
+            if square ≥ 0
                 castling |= CASTLE_WQ
                 castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 2)
             end
@@ -102,7 +102,7 @@ function parse_fen(fen::String)::Position
         elseif right == 'k'
             square = outermost_rook(black_king, black_rooks_home, true)
 
-            if square >= 0
+            if square ≥ 0
                 castling |= CASTLE_BK
                 castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 3)
             end
@@ -110,12 +110,12 @@ function parse_fen(fen::String)::Position
         elseif right == 'q'
             square = outermost_rook(black_king, black_rooks_home, false)
 
-            if square >= 0
+            if square ≥ 0
                 castling |= CASTLE_BQ
                 castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 4)
             end
         
-        elseif 'A' <= right <= 'H'
+        elseif 'A' ≤ right ≤ 'H'
             square = Int(right - 'A')
 
             if square > (white_king & 7)
@@ -126,7 +126,7 @@ function parse_fen(fen::String)::Position
                 castle_rook_squares = Base.setindex(castle_rook_squares, UInt8(square), 2)
             end
         
-        elseif 'a' <= right <= 'h'
+        elseif 'a' ≤ right ≤ 'h'
             square = 56 + Int(right - 'a')
 
             if square > black_king

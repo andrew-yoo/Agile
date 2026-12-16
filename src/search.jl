@@ -89,14 +89,14 @@ end
 
 @inline function check_limits!(context::SearchContext)::Nothing
     # Node limit
-    if (context.node_limit > 0) && (context.nodes >= context.node_limit)
+    if (context.node_limit > 0) && (context.nodes ≥ context.node_limit)
         context.stopped = true
         return nothing
     end
 
     # Time limit and `stop` command
     if (context.nodes & 2047) == 2047
-        if (context.deadline ≠ 0) && (time_ns() >= context.deadline)
+        if (context.deadline ≠ 0) && (time_ns() ≥ context.deadline)
             context.stopped = true
         elseif context.stop[]
             context.stopped = true
@@ -183,7 +183,7 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         StockDory).
         ===============================================================================#
 
-        if previous_exists && (depth >= ASPIRATION_WINDOW_MIN_DEPTH)
+        if previous_exists && (depth ≥ ASPIRATION_WINDOW_MIN_DEPTH)
             δ = ASPIRATION_WINDOW_BASE + previous_score^2 ÷ ASPIRATION_DIVISOR
             α = max(previous_score - δ, - MATE - 1)
             β = min(previous_score + δ, MATE + 1)
@@ -205,12 +205,12 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
                 break
             end
 
-            if score <= α
+            if score ≤ α
                 # Fail low
                 β = (α + β) ÷ 2
                 α = max(score - δ, - MATE - 1)
                 r = 0
-            elseif score >= β
+            elseif score ≥ β
                 # Fail high
                 β = min(score + δ, MATE + 1)
                 if - (MATE - MAX_PLY) < score < (MATE - MAX_PLY)
@@ -274,11 +274,11 @@ function search_iterative(position::Position, max_depth::Int, budget_ms::Int, hi
         end
 
         # Soft node limit
-        if (context.soft_node_limit > 0) && (context.nodes >= context.soft_node_limit)
+        if (context.soft_node_limit > 0) && (context.nodes ≥ context.soft_node_limit)
             break
         end
 
-        if (deadline ≠ 0) && (time_ns() >= deadline)
+        if (deadline ≠ 0) && (time_ns() ≥ deadline)
             break
         end
     end
@@ -423,9 +423,9 @@ function search_root!(position::Position, depth::Int, first_move, context::Searc
     end
 
     if !context.stopped && !isnothing(best_move)
-        if best_score <= original_α
+        if best_score ≤ original_α
             bound = TT_BOUND_UPPER
-        elseif best_score >= β
+        elseif best_score ≥ β
             bound = TT_BOUND_LOWER
         else
             bound = TT_BOUND_EXACT
@@ -555,7 +555,7 @@ function move_order_score(position:: Position, move::Move, killer1::Move=NO_MOVE
         attacker = Int(position.mailbox[move.from + 1])
 
         # SEE
-        is_good_capture = (see_value(victim) >= see_value(attacker)) || see_ge(position, move, 0)
+        is_good_capture = (see_value(victim) ≥ see_value(attacker)) || see_ge(position, move, 0)
 
         if is_good_capture
             base = GOOD_CAPTURES_BASE
@@ -653,7 +653,7 @@ function quiescence!(position::Position, ply::Int, α::Int, β::Int, context::Se
         return fifty_move_score_result
     end
 
-    if ply >= MAX_PLY
+    if ply ≥ MAX_PLY
         return evaluate(position, context.accumulator)
     end
 
@@ -668,7 +668,7 @@ function quiescence!(position::Position, ply::Int, α::Int, β::Int, context::Se
     else
         stand_pat = evaluate(position, context.accumulator)
         
-        if stand_pat >= β
+        if stand_pat ≥ β
             return stand_pat
         end
 
@@ -707,7 +707,7 @@ function quiescence!(position::Position, ply::Int, α::Int, β::Int, context::Se
 
         best_score = max(best_score, score)
         α = max(α, best_score)
-        if α >= β
+        if α ≥ β
             break
         end
     end
@@ -768,7 +768,7 @@ function negamax!(
         return 0
     end
 
-    if depth <= 0
+    if depth ≤ 0
         return quiescence!(position, ply, α, β, context)
     end
 
@@ -782,8 +782,8 @@ function negamax!(
 
     if !isnothing(info)
         tt_move = info[1]
-        if !pv && (info[4] >= depth)
-            if (info[5] == TT_BOUND_EXACT) || ((info[5] == TT_BOUND_LOWER) && (info[2] >= β)) || ((info[5] == TT_BOUND_UPPER) && (info[2] <= α))
+        if !pv && (info[4] ≥ depth)
+            if (info[5] == TT_BOUND_EXACT) || ((info[5] == TT_BOUND_LOWER) && (info[2] ≥ β)) || ((info[5] == TT_BOUND_UPPER) && (info[2] ≤ α))
                 return info[2]
             end
         end
@@ -806,8 +806,8 @@ function negamax!(
         ===============================================================================#
         margin = RFP_MARGIN_MULTIPLIER * depth + RFP_MARGIN_BASE
         
-        if depth <= RFP_MAX_DEPTH
-            if (static_eval - margin >= β) && (abs(β) < MATE - MAX_PLY)
+        if depth ≤ RFP_MAX_DEPTH
+            if (static_eval - margin ≥ β) && (abs(β) < MATE - MAX_PLY)
                 return static_eval - margin
             end
         end
@@ -822,7 +822,7 @@ function negamax!(
 
         Whether the null move should increment the halfmove counter is controversial.
         ===============================================================================#
-        if (depth >= NMP_MIN_DEPTH) && !null_move && (static_eval >= β + NMP_MARGIN) && has_non_pawn_material(position) && (abs(β) < MATE - MAX_PLY)
+        if (depth ≥ NMP_MIN_DEPTH) && !null_move && (static_eval ≥ β + NMP_MARGIN) && has_non_pawn_material(position) && (abs(β) < MATE - MAX_PLY)
             reduction = min(depth, NMP_BASE + depth ÷ NMP_DIVISOR)
             search_depth = max(1, depth - reduction)
 
@@ -837,8 +837,8 @@ function negamax!(
                 return 0
             end
 
-            if score >= β
-                if score >= MATE - MAX_PLY
+            if score ≥ β
+                if score ≥ MATE - MAX_PLY
                     return β
                 else
                     return score
@@ -888,10 +888,10 @@ function negamax!(
         skips such quiet moves when the score is significantly below α. Does not prune
         captures, promos, check evasions, or checks.
         ===============================================================================#
-        if !pv && !in_check_now && quiet && (depth <= FP_MAX_DEPTH) && (-(MATE - MAX_PLY) < α < (MATE - MAX_PLY))
+        if !pv && !in_check_now && quiet && (depth ≤ FP_MAX_DEPTH) && (-(MATE - MAX_PLY) < α < (MATE - MAX_PLY))
             fut = static_eval + FP_MARGIN_BASE + FP_MARGIN_MULTIPLIER * depth
 
-            if fut <= α
+            if fut ≤ α
                 opposing_color = 3 - Int(moving_color)
 
                 if !in_check(child, opposing_color)
@@ -915,7 +915,7 @@ function negamax!(
 
         reduction = 0
         
-        if (legal > threshold) && (depth >= LMR_MIN_DEPTH) && !in_check_now && quiet
+        if (legal > threshold) && (depth ≥ LMR_MIN_DEPTH) && !in_check_now && quiet
             is_killer = same_move(move, killer1) || same_move(move, killer2)
             reduction = lmr_reduction(depth, legal, pv, is_killer)
             reduction = min(reduction, depth - 2)
@@ -972,7 +972,7 @@ function negamax!(
             α = best_score
         end
 
-        if α >= β
+        if α ≥ β
             if quiet
                 # History heuristic
                 bonus = history_bonus(depth)
@@ -1001,9 +1001,9 @@ function negamax!(
         end
     end
 
-    if best_score <= α_original
+    if best_score ≤ α_original
         bound = TT_BOUND_UPPER
-    elseif best_score >= β
+    elseif best_score ≥ β
         bound = TT_BOUND_LOWER
     else
         bound = TT_BOUND_EXACT
@@ -1089,17 +1089,17 @@ function sanitize_pv(position::Position, history::Vector{UInt64}, pv::Vector{Mov
     moving_color = Int(pos.side)
 
     for (index, move) in enumerate(pv)
-        if pos.halfmove >= 100
+        if pos.halfmove ≥ 100
             break
         end
     
         # Stop if it's already threefold
-        if get(counts, pos.hash, 0) >= 3
+        if get(counts, pos.hash, 0) ≥ 3
             break
         end
     
         # Stop if position occured once after the PV move.
-        if (get(counts, pos.hash, 0) >= 2) && (index > 1)
+        if (get(counts, pos.hash, 0) ≥ 2) && (index > 1)
             break
         end
 

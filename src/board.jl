@@ -208,7 +208,7 @@ function make_move(position::Position, move::Move)::Position
     mailbox = setindex(mailbox, EMPTY, from_square + 1)
 
     # Handle promotions
-    is_promotion = (flag.PROMO_N <= move.flag <= flag.PROMO_Q)
+    is_promotion = (flag.PROMO_N ≤ move.flag ≤ flag.PROMO_Q)
 
     if is_promotion
         promoted_piece = Int(move.flag)

@@ -62,7 +62,7 @@ function parse_datagen_args(args)::DatagenConfig
 
     i = 1
 
-    while i <= length(args)
+    while i ≤ length(args)
         key = args[i]
 
         if i == length(args)
@@ -182,7 +182,7 @@ function build_opening(config::DatagenConfig, rng::SplitMix64)
             push!(history, position.hash)
         end
 
-        if !valid || !has_legal_move(position) || (position.halfmove >= 100) || is_repetition(history, length(history), Int(position.halfmove))
+        if !valid || !has_legal_move(position) || (position.halfmove ≥ 100) || is_repetition(history, length(history), Int(position.halfmove))
             continue
         end
 
@@ -242,7 +242,7 @@ function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{Datage
         end
 
         # Check for draw by 50-move or threefold
-        if position.halfmove >= 100 || is_repetition(history, length(history), Int(position.halfmove))
+        if position.halfmove ≥ 100 || is_repetition(history, length(history), Int(position.halfmove))
             result = GameResult.DRAW
             break
         end
@@ -271,7 +271,7 @@ function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{Datage
         abs_score = abs(white_score)
 
         # Adjudicate wins
-        if config.win_adj && (abs_score >= config.win_adj_eval)
+        if config.win_adj && (abs_score ≥ config.win_adj_eval)
             if white_score > 0
                 winning_counts[1] += 1
                 winning_counts[2] = 0
@@ -280,7 +280,7 @@ function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{Datage
                 winning_counts[2] += 1
             end
 
-            if maximum(winning_counts) >= config.win_adj_count
+            if maximum(winning_counts) ≥ config.win_adj_count
                 if winning_counts[1] > 0
                     result = GameResult.WHITE_WIN
                 else
@@ -294,10 +294,10 @@ function play_datagen_game(config::DatagenConfig, rng::SplitMix64)::Union{Datage
         end 
 
         # Adjudicate draws
-        if config.draw_adj && (abs_score <= config.draw_adj_eval)
+        if config.draw_adj && (abs_score ≤ config.draw_adj_eval)
             equal_count += 1
 
-            if equal_count >= config.draw_adj_count
+            if equal_count ≥ config.draw_adj_count
                 result = GameResult.DRAW
                 break
             end
