@@ -36,7 +36,6 @@ end
 
 function scan(path::String)
     lengths = Int32[]
-    fm = Int32[]
     evals = Int16[]
     results = zeros(Int, 3)
 
@@ -74,14 +73,13 @@ function scan(path::String)
             game = Game(header, Int32(plies), start)
 
             push!(lengths, game.plies)
-            push!(fm, game.start_ply + game.plies)
             push!(evals, game.header.eval)
             
             results[Int(game.header.result) + 1] += 1
         end
     end
 
-    return lengths, fm, evals, results
+    return lengths, evals, results
 end
 
 function describe(arr)::Description
@@ -117,14 +115,14 @@ end
 
 function stats(args::Vector{String})::Int
     for path in args
-        lengths, fms, evals, results = scan(path)
+        lengths, evals, results = scan(path)
         tot = sum(results)
 
         println(path)
 
         println("games: $(length(lengths)) positions: $(sum(lengths))")
 
-        for (label, values) in (("plies", lengths), ("fm", fms), ("eval", evals))
+        for (label, values) in (("plies", lengths), ("eval", evals))
             show(label, describe(values))
         end
 
