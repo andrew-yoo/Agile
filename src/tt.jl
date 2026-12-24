@@ -1,3 +1,5 @@
+const DEFAULT_HASH_SIZE = 16
+
 const TT_BOUND_NONE = 0x00
 const TT_BOUND_LOWER = 0x01 # Fail-high (score ≥ beta)
 const TT_BOUND_UPPER = 0x02 # Fail-low (score ≤ alpha)
@@ -30,8 +32,8 @@ mutable struct TranspositionTable
     generation::UInt8
 end
 
-# 1 MB TT
-const TT = TranspositionTable(fill(TTEntry_empty, 1 << 16), 0x00)
+# TT with default size
+const TT = TranspositionTable(fill(TTEntry_empty, DEFAULT_HASH_SIZE << 16), 0x00)
 
 @inline tt_index(key::UInt64) = Int(key & UInt64(length(TT.entries) - 1)) + 1
 
@@ -69,7 +71,6 @@ function tt_probe(key::UInt64, ply::Int)
     return (move, score, Int(entry.static_eval),
             Int(entry.depth), tt_bound(entry.flags), tt_is_pv(entry.flags))
 end
-
 
 function tt_store!(key::UInt64, move::Union{Nothing,Move}, score::Int, static_eval::Int,
                    depth::Int, bound::UInt8, ply::Int, is_pv::Bool)

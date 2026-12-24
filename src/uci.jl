@@ -1,7 +1,7 @@
 const ENGINE_STRING = "Agile"
 const VERSION_STRING = "0.1.0"
 const AUTHOR_STRING = "Andrew Yoo"
-const HASH_STRINGS = ["1", "1", "1048576"]
+const HASH_STRINGS = [string(DEFAULT_HASH_SIZE), "1", "1048576"]
 const MOVE_OVERHEAD_MS = 100
 const MOVETIME_LATENCY_MS = 10
 const DEFAULT_MAX_DEPTH = 128
@@ -239,6 +239,7 @@ function uci_loop()
             println("id name $ENGINE_STRING $VERSION_STRING")
             println("id author $AUTHOR_STRING")
             println("option name Hash type spin default $(HASH_STRINGS[1]) min $(HASH_STRINGS[2]) max $(HASH_STRINGS[3])")
+            println("option name Threads type spin default 1 min 1 max 1")
             println("option name NetFile type string default net.agile")
             println("option name UCI_Chess960 type check default false")
             println("uciok")
@@ -261,6 +262,11 @@ function uci_loop()
                 if name == "Hash"
                     tt_resize!(parse(Int, value))
 
+                elseif name == "Threads"
+                    if value ≠ "1"
+                        println("info string multithreading not currently supported")
+                    end
+
                 elseif name == "NetFile"
                     if isempty(value)
                         NNUE_NETWORK[] = nothing
@@ -273,6 +279,7 @@ function uci_loop()
                             println("info string NNUE loading failed")
                         end
                     end
+
                 elseif name == "UCI_Chess960"
                     if value == "true"
                         DFRC[] = true
