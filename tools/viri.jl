@@ -3,13 +3,14 @@
 
 Usage:
 
-julia tools/viri.jl stats <file>
+julia --project=tools tools/viri.jl stats <file>
 
-julia tools/viri.jl combine -o <output path> <file 1> <file 2> ... <file n>
+julia --project=tools tools/viri.jl hist [--scale linear|sigmoid] [-o output] <file>
+
+julia --project=tools tools/viri.jl combine -o <output path> <file 1> <file 2> ... <file n>
 =#
 
-using StatsBase
-using UnicodePlots
+using Plots
 using Statistics, Mmap
 
 struct Header
@@ -36,26 +37,19 @@ struct Description
     sd::Float64
 end
 
-struct Histogram
-    min_::Int
-    max_::Int
-    width::Int
-    bins::Vector{Int64}
-    under::Int64
-    over::Int64
-    total::Int64
-end
-
-const MIN_SCORE = - 32768
+const MIN_SCORE = -32768
+const MAX_SCORE = 32767
 const SCORE_COUNT = 65536
+const SIGMOID_SCALE = 400.0
+const SIGMOID_BINS = 100
+const LINEAR_MIN = -1000
+const LINEAR_MAX = 1000
+const LINEAR_BIN_WIDTH = 50
 
-@inline function score_histogram_index(score::Int16)::Int
-    return Int(score) - MIN_SCORE + 1
-end
+@inline score_index(score::Integer)::Int = Int(score) - MIN_SCORE + 1
 
 function count_scores(path::String)
-    counts = zeros(Int, SCORE_COUNT)
-    games = 0
+    counts = zeros(Int64, SCORE_COUNT)
 
     open(path) do io
         data = Mmap.mmap(io)
@@ -69,85 +63,80 @@ function count_scores(path::String)
             if occ == 0
                 len = ltoh(unsafe_load(Ptr{UInt16}(pointer(data, i + 10))))
                 i += 20 + Int(len)
-                
                 continue
             end
 
             header = read_header(data, i)
-            counts[score_histogram_index(header.eval)] += 1
-            games += 1
+            counts[score_index(header.eval)] += 1
             i += 32
 
             while true
                 record = ltoh(unsafe_load(Ptr{UInt32}(pointer(data, i))))
                 i += 4
-                
+
                 if record == 0
                     break
                 end
 
                 score = reinterpret(Int16, UInt16(record >> 16))
-               
-                counts[score_histogram_index(score)] += 1
+                counts[score_index(score)] += 1
             end
         end
     end
 
-    return counts, games
+    return counts
 end
 
-function build_histogram(counts::Vector{Int64}, min_::Integer, max_::Integer, width::Integer)
-    bin_count = cld(max_ - min_ + 1, width)
-    bins = zeros(Int64, bin_count)
-
-    overflow = zeros(Int64, 2)
-
-    for i in eachindex(counts)
-        n = counts[i]
-
-        if n == 0
-            continue
-        end
-
-        score = i + MIN_SCORE - 1
-
-        if score < min_
-            overflow[1] += n
-        elseif score > max_
-            overflow[2] += n
-        else
-            bins[min(fld(score - min_, width) + 1, bin_count)] += n
-        end
-    end
-
-    return Histogram(min_, max_ , width, bins, overflow[1], overflow[2], sum(counts))
+function percentage(n::Integer, total::Integer)
+    return total == 0 ? 0.0 : round(100 * n / total; digits = 2)
 end
 
-function plot_histogram(h::Histogram, path::String)
-    edges = Float64[h.min_ + (i-1) * h.width for i in eachindex(h.bins)]
+function plot_linear_histogram(counts::Vector{Int64}, path::String)
+    scores = collect(LINEAR_MIN:LINEAR_MAX)
+    total = sum(counts)
+    weights = total == 0 ? zeros(length(scores)) : [100.0 * counts[score_index(score)] / total for score in scores]
+    edges = collect(Float64, LINEAR_MIN:LINEAR_BIN_WIDTH:(LINEAR_MAX + LINEAR_BIN_WIDTH))
 
-    push!(edges, h.max_ + 1)
-
-    histogram = StatsBase.Histogram(edges, Float64.(h.bins), :left, false)
-
-    p = vertical_histogram(
-        histogram;
+    return histogram(
+        scores;
+        weights,
+        bins = edges,
+        normalize = false,
         title = basename(path),
         xlabel = "eval (cp)",
-        ylabel = "positions",
-        height = 18
+        ylabel = "percent",
+        legend = false,
     )
-
-    println(p)
 end
 
+function plot_sigmoid_histogram(counts::Vector{Int64}, path::String)
+    scores = collect(MIN_SCORE:MAX_SCORE)
+    total = sum(counts)
+    weights = total == 0 ? zeros(SCORE_COUNT) : 100.0 .* counts ./ total
+    x = clamp.(1 ./ (1 .+ exp.(-scores ./ SIGMOID_SCALE)), eps(), 1.0 - eps())
+    edges = collect(range(0.0, 1.0; length = SIGMOID_BINS + 1))
 
-function percentage(p::Integer, q::Integer)
-    if q == 0
-        return 0.0
-    end
+    return histogram(
+        x;
+        weights,
+        bins = edges,
+        normalize = false,
+        xlims = (0.0, 1.0),
+        xticks = 0.0:0.2:1.0,
+        title = basename(path),
+        xlabel = "sigmoid(eval / $(Int(SIGMOID_SCALE)))",
+        ylabel = "percent",
+        legend = false,
+    )
+end
 
-    return round(100p / q; digits = 2)
+function print_clipping(counts::Vector{Int64})
+    total = sum(counts)
+    below = sum(view(counts, 1:(score_index(LINEAR_MIN) - 1)))
+    above = sum(view(counts, (score_index(LINEAR_MAX) + 1):SCORE_COUNT))
+
+    println("below $LINEAR_MIN: $below ($(percentage(below, total))%)")
+    println("above $LINEAR_MAX: $above ($(percentage(above, total))%)")
 end
 
 function read_header(data::Vector{UInt8}, offset::Int)::Header
@@ -176,7 +165,7 @@ function scan(path::String)
 
             if occ == 0
                 len = ltoh(unsafe_load(Ptr{UInt16}(pointer(data, i + 10))))
-                i += 16 + Int(len)
+                i += 20 + Int(len)
                 continue
             end
 
@@ -259,24 +248,84 @@ function stats(args::Vector{String})::Int
         end
 
         println()
+    end
 
-        # Histogram constants
-        min_ = -1000
-        max_ = 1000
-        width = 50
+    return 0
+end
 
-        counts, games = count_scores(path)
+function hist(args::Vector{String})::Int
+    scale = :sigmoid
+    output = nothing
+    inputs = String[]
 
-        h = build_histogram(counts, min_, max_, width)
+    i = 1
 
-        println("below $(h.min_): $(h.under) ($(percentage(h.under, h.total))%)")
-        println("above $(h.max_): $(h.over) ($(percentage(h.over, h.total))%)")
-        println()
+    while i <= length(args)
+        arg = args[i]
 
-        plot_histogram(h, path)
+        if arg == "--scale"
+            if i == length(args)
+                println(stderr, "missing value for --scale")
+                return 1
+            end
 
-        println()
-        println()
+            value = args[i + 1]
+
+            if value == "linear"
+                scale = :linear
+            elseif value == "sigmoid"
+                scale = :sigmoid
+            else
+                println(stderr, "unknown scale: $value")
+                return 1
+            end
+
+            i += 2
+        elseif arg == "-o"
+            if i == length(args)
+                println(stderr, "missing output file location")
+                return 1
+            end
+
+            output = args[i + 1]
+            i += 2
+        else
+            push!(inputs, arg)
+            i += 1
+        end
+    end
+
+    if isempty(inputs)
+        println(stderr, "missing inputs")
+        return 1
+    elseif !isnothing(output) && length(inputs) != 1
+        println(stderr, "-o requires exactly one input")
+        return 1
+    end
+
+    for path in inputs
+        if !isfile(path)
+            println(stderr, "file $path does not exist")
+            return 2
+        end
+    end
+
+    gr()
+
+    for path in inputs
+        counts = count_scores(path)
+
+        if scale === :linear
+            print_clipping(counts)
+            plot = plot_linear_histogram(counts, path)
+        else
+            plot = plot_sigmoid_histogram(counts, path)
+        end
+
+        out = isnothing(output) ? path * ".hist.svg" : output
+        mkpath(dirname(abspath(out)))
+        savefig(plot, out)
+        println("saved $out")
     end
 
     return 0
@@ -351,6 +400,8 @@ function main(args::Vector{String})::Int
 
     if cmd == "stats"
         return stats(args[2:end])
+    elseif cmd == "hist"
+        return hist(args[2:end])
     elseif cmd == "combine"
         return combine(args[2:end])
     else

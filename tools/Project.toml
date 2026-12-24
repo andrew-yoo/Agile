@@ -1,2 +1,2 @@
 [deps]
-UnicodePlots = "b8865327-cd53-5732-bb35-84acbb429228"
+Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
