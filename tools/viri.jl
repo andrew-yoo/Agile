@@ -1,3 +1,15 @@
+#=
+(Partially-slopped) CLI tool for handling viriformat files.
+
+Usage:
+
+julia tools/viri.jl stats <file>
+
+julia tools/viri.jl combine -o <output path> <file 1> <file 2> ... <file n>
+=#
+
+using StatsBase
+using UnicodePlots
 using Statistics, Mmap
 
 struct Header
@@ -22,6 +34,120 @@ struct Description
     max::Float64
     mean_::Float64
     sd::Float64
+end
+
+struct Histogram
+    min_::Int
+    max_::Int
+    width::Int
+    bins::Vector{Int64}
+    under::Int64
+    over::Int64
+    total::Int64
+end
+
+const MIN_SCORE = - 32768
+const SCORE_COUNT = 65536
+
+@inline function score_histogram_index(score::Int16)::Int
+    return Int(score) - MIN_SCORE + 1
+end
+
+function count_scores(path::String)
+    counts = zeros(Int, SCORE_COUNT)
+    games = 0
+
+    open(path) do io
+        data = Mmap.mmap(io)
+        n = length(data)
+
+        i = 1
+
+        while i + 32 - 1 <= n
+            occ = ltoh(unsafe_load(Ptr{UInt64}(pointer(data, i))))
+
+            if occ == 0
+                len = ltoh(unsafe_load(Ptr{UInt16}(pointer(data, i + 10))))
+                i += 20 + Int(len)
+                
+                continue
+            end
+
+            header = read_header(data, i)
+            counts[score_histogram_index(header.eval)] += 1
+            games += 1
+            i += 32
+
+            while true
+                record = ltoh(unsafe_load(Ptr{UInt32}(pointer(data, i))))
+                i += 4
+                
+                if record == 0
+                    break
+                end
+
+                score = reinterpret(Int16, UInt16(record >> 16))
+               
+                counts[score_histogram_index(score)] += 1
+            end
+        end
+    end
+
+    return counts, games
+end
+
+function build_histogram(counts::Vector{Int64}, min_::Integer, max_::Integer, width::Integer)
+    bin_count = cld(max_ - min_ + 1, width)
+    bins = zeros(Int64, bin_count)
+
+    overflow = zeros(Int64, 2)
+
+    for i in eachindex(counts)
+        n = counts[i]
+
+        if n == 0
+            continue
+        end
+
+        score = i + MIN_SCORE - 1
+
+        if score < min_
+            overflow[1] += n
+        elseif score > max_
+            overflow[2] += n
+        else
+            bins[min(fld(score - min_, width) + 1, bin_count)] += n
+        end
+    end
+
+    return Histogram(min_, max_ , width, bins, overflow[1], overflow[2], sum(counts))
+end
+
+function plot_histogram(h::Histogram, path::String)
+    edges = Float64[h.min_ + (i-1) * h.width for i in eachindex(h.bins)]
+
+    push!(edges, h.max_ + 1)
+
+    histogram = StatsBase.Histogram(edges, Float64.(h.bins), :left, false)
+
+    p = vertical_histogram(
+        histogram;
+        title = basename(path),
+        xlabel = "eval (cp)",
+        ylabel = "positions",
+        height = 18
+    )
+
+    println(p)
+end
+
+
+function percentage(p::Integer, q::Integer)
+    if q == 0
+        return 0.0
+    end
+
+    return round(100p / q; digits = 2)
 end
 
 function read_header(data::Vector{UInt8}, offset::Int)::Header
@@ -132,6 +258,24 @@ function stats(args::Vector{String})::Int
             print(" ", label, " ", count, " (", pct, "%)")
         end
 
+        println()
+
+        # Histogram constants
+        min_ = -1000
+        max_ = 1000
+        width = 50
+
+        counts, games = count_scores(path)
+
+        h = build_histogram(counts, min_, max_, width)
+
+        println("below $(h.min_): $(h.under) ($(percentage(h.under, h.total))%)")
+        println("above $(h.max_): $(h.over) ($(percentage(h.over, h.total))%)")
+        println()
+
+        plot_histogram(h, path)
+
+        println()
         println()
     end
 
