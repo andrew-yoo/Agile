@@ -7,4 +7,6 @@ uci.txt
 *.vf
 *.net
 *.agile
+*.filtered
 *.svg
+*.csv
