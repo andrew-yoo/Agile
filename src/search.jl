@@ -16,6 +16,10 @@ const MAX_STACK_PLY = 256
 
 const NO_KILLERS = (NO_MOVE, NO_MOVE)
 
+const LMP_MAX_DEPTH  = 4
+const LMP_BASE       = 5
+const LMP_MULTIPLIER = 2
+
 const FP_MAX_DEPTH         = 8
 const FP_MARGIN_BASE       = 100
 const FP_MARGIN_MULTIPLIER = 120
@@ -861,6 +865,8 @@ function negamax!(
     best_move = nothing
 
     legal = 0
+    quiets = 0
+    skip_quiets = false # for LMP 
 
     if pv
         threshold = LMR_MIN_MOVES_PV
@@ -880,6 +886,22 @@ function negamax!(
         legal += 1
 
         quiet = is_quiet_move(position, move)
+
+        #===============================================================================
+        Late Move Pruning:
+        ===============================================================================#
+
+        if !pv && !in_check_now && quiet && (depth ≤ LMP_MAX_DEPTH) && (legal > 1) && (best_score > - (MATE - MAX_PLY))
+            quiets += 1
+
+            if quiets > LMP_BASE + LMP_MULTIPLIER * depth^2
+                skip_quiets = true
+            end
+        end
+
+        if quiet & skip_quiets
+            continue
+        end
 
         #===============================================================================
         Futility Pruning:
