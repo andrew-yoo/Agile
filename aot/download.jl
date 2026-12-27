@@ -1,14 +1,17 @@
 using Downloads, SHA
 
+const EXTENSION = ".agile"
+
 @inline function sha256_hex(x)
     return bytes2hex(sha256(x))
 end
 
 function main()
     name, hash = eachline("net.txt")
+    path = "$name$EXTENSION"
 
     try
-        if sha256_hex(read(name)) == hash
+        if sha256_hex(read(path)) == hash
             println("Net already downloaded")
         end
         # return
@@ -17,8 +20,7 @@ function main()
 
     println("Downloading $name")
 
-    url = "https://github.com/andrew-yoo/AgileNets/releases/download/$name/$name"
-
+    url = "https://github.com/andrew-yoo/AgileNets/releases/download/$name/$path"
     net = read(Downloads.download(url))
 
     if sha256_hex(net) ≠ hash
@@ -26,7 +28,7 @@ function main()
         exit(1)
     end
 
-    open(name, "w") do file
+    open(path, "w") do file
         write(file, net)
     end
 end
