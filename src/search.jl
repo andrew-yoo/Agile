@@ -889,6 +889,8 @@ function negamax!(
 
         #===============================================================================
         Late Move Pruning:
+
+        If a quiet move occurs late in the move ordering, it probably sucks.
         ===============================================================================#
 
         if !pv && !in_check_now && quiet && (depth ≤ LMP_MAX_DEPTH) && (legal > 1) && (best_score > - (MATE - MAX_PLY))
@@ -900,7 +902,12 @@ function negamax!(
         end
 
         if quiet & skip_quiets
-            continue
+            # important if move is killer or gives check
+            is_important = (same_move(move, killer1) || same_move(move, killer2)) || (in_check(child, 3 - moving_color))
+
+            if !is_important
+                continue
+            end
         end
 
         #===============================================================================
