@@ -37,11 +37,46 @@ end
     perft_test("r3k1r1/8/8/8/8/8/8/R3K2R w KQq - 0 1", [25, 560, 13607, 320792, 7848606, 190755813])
 end
 
-@testset "DFRC" begin
+# Also from Ethereal
+@testset "FRC" begin
     perft_test("bqnb1rkr/pp3ppp/3ppn2/2p5/5P2/P2P4/NPP1P1PP/BQ1BNRKR w HFhf - 2 9 ", [21, 528, 12189, 326672, 8146062, 227689589])
     perft_test("2nnrbkr/p1qppppp/8/1ppb4/6PP/3PP3/PPP2P2/BQNNRBKR w HEhe - 1 9", [21, 807, 18002, 667366, 16253601, 590751109])
     perft_test("b1q1rrkb/pppppppp/3nn3/8/P7/1PPP4/4PPPP/BQNNRKRB w GE - 1 9", [20, 479, 10471, 273318, 6417013, 177654692])
     perft_test("qbbnnrkr/2pp2pp/p7/1p2pp2/8/P3PP2/1PPP1KPP/QBBNNR1R w hf - 0 9", [22, 593, 13440, 382958, 9183776, 274103539])
     perft_test("1nbbnrkr/p1p1ppp1/3p4/1p3P1p/3Pq2P/8/PPP1P1P1/QNBBNRKR w HFhf - 0 9", [28, 1120, 31058, 1171749, 34030312, 1250970898])
     perft_test("qnbnr1kr/ppp1b1pp/4p3/3p1p2/8/2NPP3/PPP1BPPP/QNB1R1KR w HEhe - 1 9", [29, 899, 26578, 824055, 24851983, 775718317])
+end
+
+
+# From Pawnocchio https://discord.com/channels/435943710472011776/1395712575433605201
+@testset "DFRC" begin
+    # Some X-FENs
+    perft_test("nrnqbbkr/pppppppp/8/8/8/8/PPPPPPPP/RNBBNQKR w KQkq - 0 1", [20, 380, 8533, 183663, 4559043, 109424016])
+    perft_test("rqknnbbr/pppppppp/8/8/8/8/PPPPPPPP/BQNNRKRB w KQkq - 0 1", [21, 420, 9752, 218052, 5522932, 135071234])
+    perft_test("bnrnkqrb/pppppppp/8/8/8/8/PPPPPPPP/BBNRQKNR w KQkq - 0 1", [20, 400, 8994, 200208, 4939918, 121644229])
+    perft_test("rnkqbnrb/pppppppp/8/8/8/8/PPPPPPPP/QNRNBKRB w KQkq - 0 1", [21, 420, 9700, 215914, 5429300, 132565692])
+    perft_test("qbbnnrkr/pppppppp/8/8/8/8/PPPPPPPP/NNRQKBBR w KQkq - 0 1", [19, 380, 8118, 181425, 4352950, 106593847])
+    perft_test("rkrbbnnq/pppppppp/8/8/8/8/PPPPPPPP/RNBKQRNB w KQkq - 0 1", [20, 400, 8862, 195942, 4794623, 115209056])
+    perft_test("qnrbbnkr/pppppppp/8/8/8/8/PPPPPPPP/BQRKNNRB w KQkq - 0 1", [21, 420, 9752, 217517, 5527917, 134407104])
+    perft_test("qbnrbkrn/pppppppp/8/8/8/8/PPPPPPPP/RBQKBNRN w KQkq - 0 1", [19, 380, 8156, 180803, 4353316, 105147172])
+    perft_test("nrnbbkrq/pppppppp/8/8/8/8/PPPPPPPP/NNBRQKRB w KQkq - 0 1", [20, 400, 8802, 194686, 4759190, 115282015])
+    perft_test("brqnknrb/pppppppp/8/8/8/8/PPPPPPPP/RBNKBNRQ w KQkq - 0 1", [20, 400, 8974, 202015, 4983328, 124120365])
+
+    # The rest are Shredder-FENs
+    perft_test("rbkrnnbq/pppppppp/8/8/8/8/PPPPPPPP/NBRKBQRN w CGad - 0 1", [19, 380, 8116, 180638, 4300704, 104569936])
+    perft_test("rbnkrnbq/pppppppp/8/8/8/8/PPPPPPPP/NRNKBQRB w BGae - 0 1", [19, 380, 8202, 182873, 4423916, 107725466])
+    perft_test("brnbknqr/pppppppp/8/8/8/8/PPPPPPPP/BQNBRNKR w EHbh - 0 1", [20, 400, 9052, 203025, 5089467, 125154098])
+    perft_test("rqnbbknr/pppppppp/8/8/8/8/PPPPPPPP/NQRNKBBR w CHah - 0 1", [19, 380, 8290, 186735, 4540872, 112638192])
+    perft_test("qrknbnrb/pppppppp/8/8/8/8/PPPPPPPP/BBRKNRNQ w CFbg - 0 1", [21, 420, 9732, 216304, 5447236, 133281081])
+    perft_test("nrkrbbqn/pppppppp/8/8/8/8/PPPPPPPP/RNKBBRNQ w AFbd - 0 1", [20, 360, 8050, 164459, 4020438, 92148446])
+    perft_test("bqrnknrb/pppppppp/8/8/8/8/PPPPPPPP/RKQNRBBN w AEcg - 0 1", [19, 380, 8232, 185827, 4471427, 111489077])
+    perft_test("bbrqknnr/pppppppp/8/8/8/8/PPPPPPPP/RKNQBBNR w AHch - 0 1", [20, 400, 9004, 199732, 4972675, 122379211])
+    perft_test("brnnqbkr/pppppppp/8/8/8/8/PPPPPPPP/NRKBQNBR w BHbh - 0 1", [19, 380, 8198, 184005, 4435529, 109627045])
+    perft_test("nbbqrknr/pppppppp/8/8/8/8/PPPPPPPP/BBRNQKNR w CHeh - 0 1", [20, 380, 8603, 184178, 4597529, 109910497])
+    
+    perft_test("qrkbbnnr/pppppppp/8/8/8/8/PPPPPPPP/RKRQNNBB w CAhb - 0 1", [20, 400, 8958, 197450, 4841090, 116938886])
+    perft_test("brnnkrqb/pppppppp/8/8/8/8/PPPPPPPP/RKRNBBNQ w CAfb - 0 1", [20, 400, 8932, 198958, 4836708, 118810122])
+    perft_test("rkrbbnqn/pppppppp/8/8/8/8/PPPPPPPP/RKRNNBBQ w CAca - 0 1", [20, 380, 8523, 180547, 4418693, 103131436])
+    perft_test("bbnqrknr/pppppppp/8/8/8/8/PPPPPPPP/RKRQBBNN w CAhe - 0 1", [19, 380, 8084, 181092, 4298632, 106065795])
+    perft_test("rqbnkrnb/pppppppp/8/8/8/8/PPPPPPPP/RKRBBNNQ w CAfa - 0 1", [20, 400, 8878, 198231, 4801472, 117416119])
 end
