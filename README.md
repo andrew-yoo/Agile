@@ -1,7 +1,7 @@
 # Agile
 
-[![lichess-bullet](https://lichess-shield.vercel.app/api?username=AgileBot&format=bullet)](https://lichess.org/@/AgileBot/perf/bullet)
-[![lichess-blitz](https://lichess-shield.vercel.app/api?username=AgileBot&format=blitz)](https://lichess.org/@/AgileBot/perf/blitz)
+![Lichess Bullet](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2FAgileBot&query=%24.perfs.bullet.rating&logo=lichess&label=Bullet)
+![Lichess Blitz](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2FAgileBot&query=%24.perfs.blitz.rating&logo=lichess&label=Blitz)
 
 Agile is a UCI chess engine written in Julia.
 Like most engines, Agile is best paired with a UCI-compliant interface such as [En Croissant](https://encroissant.org/).
