@@ -4,7 +4,7 @@ const SEE_PIECE_VALUES = (88, 309, 331, 494, 980, 0)
     return @inbounds SEE_PIECE_VALUES[Int(piece)]
 end
 
-@inline function attackers_to(position::Position, square::Int, occupancy::UInt64)::UInt64
+@inline function attackers_to(position::Position, square::Int, occupancy::BB)::BB
     bitboards = position.bitboards
 
     white_occupancy = bitboards[WHITE_OCCUPANCY]
@@ -127,7 +127,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
                 break
             end
 
-            occupied ⊻= attacker_bit & (~attacker_bit + UInt64(1))
+            occupied ⊻= attacker_bit & (~attacker_bit + BB(1))
 
             attackers |= bishop_attacks(to, occupied) & diagonal_sliders
 
@@ -144,7 +144,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
                 break
             end
 
-            occupied ⊻= attacker_bit & (~attacker_bit + UInt64(1))
+            occupied ⊻= attacker_bit & (~attacker_bit + BB(1))
 
             continue
         end
@@ -159,7 +159,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
                 break
             end
 
-            occupied ⊻= attacker_bit & (~attacker_bit + UInt64(1))
+            occupied ⊻= attacker_bit & (~attacker_bit + BB(1))
 
             attackers |= bishop_attacks(to, occupied) & diagonal_sliders
 
@@ -176,7 +176,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
                 break
             end
 
-            occupied ⊻= attacker_bit & (~attacker_bit + UInt64(1))
+            occupied ⊻= attacker_bit & (~attacker_bit + BB(1))
 
             attackers |= rook_attacks(to, occupied) & orthogonal_sliders
 
@@ -193,7 +193,7 @@ function see_ge(position::Position, move::Move, threshold::Int = 0)::Bool
                 break
             end
 
-            occupied ⊻= attacker_bit & (~attacker_bit + UInt64(1))
+            occupied ⊻= attacker_bit & (~attacker_bit + BB(1))
 
             attackers |= bishop_attacks(to, occupied) & diagonal_sliders
             attackers |= rook_attacks(to, occupied) & orthogonal_sliders

@@ -50,11 +50,11 @@ function add_promos!(moves::Vector{Move}, from::Int, to::Int)::Nothing
     return nothing
 end
 
-@inline function add_moves_from!(moves::Vector{Move}, from::Int, targets::UInt64)
+@inline function add_moves_from!(moves::Vector{Move}, from::Int, targets::BB)
     while targets > 0
         to = trailing_zeros(targets)
 
-        targets &= targets - UInt64(1)
+        targets &= targets - BB(1)
 
         push!(moves, Move(UInt8(from), UInt8(to), flag.QUIET, 0))
     end
@@ -62,11 +62,11 @@ end
     return nothing
 end
 
-@inline function add_pawn_moves!(moves::Vector{Move}, targets::UInt64, δ::Int, move_flag::UInt8)::Nothing
+@inline function add_pawn_moves!(moves::Vector{Move}, targets::BB, δ::Int, move_flag::UInt8)::Nothing
     while targets > 0
         to = trailing_zeros(targets)
 
-        targets &= targets - UInt64(1)
+        targets &= targets - BB(1)
 
         push!(moves, Move(UInt8(to - δ), UInt8(to), move_flag, 0))
     end
@@ -74,11 +74,11 @@ end
     return nothing
 end
 
-@inline function add_pawn_promos!(moves::Vector{Move}, targets::UInt64, δ::Int)
+@inline function add_pawn_promos!(moves::Vector{Move}, targets::BB, δ::Int)
     while targets > 0
         to = trailing_zeros(targets)
 
-        targets &= targets - UInt64(1)
+        targets &= targets - BB(1)
 
         add_promos!(moves, to - δ, to)
     end
@@ -86,14 +86,14 @@ end
     return nothing
 end
 
-@inline function add_pawn_captures!(moves::Vector{Move}, targets::UInt64, δ::Int, promo_rank::UInt64)
+@inline function add_pawn_captures!(moves::Vector{Move}, targets::BB, δ::Int, promo_rank::BB)
     add_pawn_promos!(moves, targets & promo_rank, δ)
     add_pawn_moves!(moves, targets & ~promo_rank, δ, flag.QUIET)
 
     return nothing
 end
 
-@inline function add_ep!(moves::Vector{Move}, position::Position, pawns::UInt64, attacking_color::Int8)
+@inline function add_ep!(moves::Vector{Move}, position::Position, pawns::BB, attacking_color::Int8)
     ep = Int(position.ep)
 
     if ep == NO_SQUARE
@@ -105,14 +105,14 @@ end
     while attackers > 0
         from = trailing_zeros(attackers)
         
-        attackers &= attackers - UInt64(1)
+        attackers &= attackers - BB(1)
         push!(moves, Move(UInt8(from), UInt8(ep), flag.EP, 0))
     end
 
     return nothing    
 end
 
-@inline function generate_pawn_moves!(moves::Vector{Move}, position::Position, us::UInt64, them::UInt64, empty::UInt64, captures::Bool)
+@inline function generate_pawn_moves!(moves::Vector{Move}, position::Position, us::BB, them::BB, empty::BB, captures::Bool)
     bitboards = position.bitboards
     our_pawns = bitboards[PAWN] & us
 
@@ -151,13 +151,13 @@ end
     return nothing
 end
 
-@inline function generate_step_moves!(moves::Vector{Move}, position::Position, us::UInt64, targets::UInt64, attacks, piece)
+@inline function generate_step_moves!(moves::Vector{Move}, position::Position, us::BB, targets::BB, attacks, piece)
     our_pieces = position.bitboards[piece] & us
 
     while our_pieces > 0
         from = trailing_zeros(our_pieces)
 
-        our_pieces &= our_pieces - UInt64(1)
+        our_pieces &= our_pieces - BB(1)
 
         tos = attacks[from + 1] & targets
         
@@ -167,11 +167,11 @@ end
     return nothing
 end
 
-@inline function generate_slider_moves!(moves::Vector{Move}, pieces::UInt64, occupied::UInt64, targets::UInt64, attacks)
+@inline function generate_slider_moves!(moves::Vector{Move}, pieces::BB, occupied::BB, targets::BB, attacks)
     while pieces > 0
         from = trailing_zeros(pieces)
 
-        pieces &= pieces - UInt64(1)
+        pieces &= pieces - BB(1)
 
         tos = attacks(from, occupied) & targets
 
@@ -181,7 +181,7 @@ end
     return nothing
 end
 
-function generate_bishop_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64, targets::UInt64)
+function generate_bishop_moves!(moves::Vector{Move}, position::Position, us::BB, occupied::BB, targets::BB)
     bitboards = position.bitboards
 
     our_pieces = (bitboards[BISHOP] | bitboards[QUEEN]) & us
@@ -190,7 +190,7 @@ function generate_bishop_moves!(moves::Vector{Move}, position::Position, us::UIn
     return nothing
 end
 
-function generate_rook_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64, targets::UInt64)
+function generate_rook_moves!(moves::Vector{Move}, position::Position, us::BB, occupied::BB, targets::BB)
     bitboards = position.bitboards
 
     our_pieces = (bitboards[ROOK] | bitboards[QUEEN]) & us 
@@ -199,7 +199,7 @@ function generate_rook_moves!(moves::Vector{Move}, position::Position, us::UInt6
     return nothing
 end
 
-@inline function generate_piece_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64, targets::UInt64)
+@inline function generate_piece_moves!(moves::Vector{Move}, position::Position, us::BB, occupied::BB, targets::BB)
     generate_step_moves!(moves, position, us, targets, KNIGHT_ATTACKS, KNIGHT)
     generate_step_moves!(moves, position, us, targets, KING_ATTACKS, KING)
 
@@ -209,7 +209,7 @@ end
     return nothing
 end
 
-@inline function add_castling_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64, king_from::Int, rook_from::Int)::Nothing
+@inline function add_castling_moves!(moves::Vector{Move}, position::Position, us::BB, occupied::BB, king_from::Int, rook_from::Int)::Nothing
     king_from_bit = bit(king_from)
     rook_from_bit = bit(rook_from)
 
@@ -220,13 +220,13 @@ end
     king_to, rook_to = castling_to(king_from, rook_from)
 
     if king_from == king_to
-        king_between = UInt64(0)
+        king_between = BB(0)
     else
         king_between = @inbounds(BETWEEN[king_from + 1, king_to + 1]) | bit(king_to)
     end
 
     if rook_from == rook_to
-        rook_between = UInt64(0)
+        rook_between = BB(0)
     else
         rook_between = @inbounds(BETWEEN[rook_from + 1, rook_to + 1]) | bit(rook_to)
     end
@@ -251,7 +251,7 @@ end
 
     while remaining_squares > 0
         square = trailing_zeros(remaining_squares)
-        remaining_squares &= remaining_squares - UInt64(1)
+        remaining_squares &= remaining_squares - BB(1)
 
         if is_attacked(position, square, opposing_color, obstacles_occupancy)
             return nothing
@@ -262,7 +262,7 @@ end
     return nothing
 end
 
-@inline function generate_castling_moves!(moves::Vector{Move}, position::Position, us::UInt64, occupied::UInt64)::Nothing
+@inline function generate_castling_moves!(moves::Vector{Move}, position::Position, us::BB, occupied::BB)::Nothing
     king_from = king_square(position, Int(position.side))
 
     if position.side == WHITE

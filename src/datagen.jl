@@ -420,7 +420,7 @@ function encode_vf_header(position::Position, score::Int16, result::UInt8)::Vect
 
     while occ ≠ 0
         square = trailing_zeros(occ)
-        occ &= occ - UInt64(1)
+        occ &= occ - BB(1)
 
         piece = Int(position.mailbox[square + 1])
         

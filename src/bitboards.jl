@@ -12,14 +12,14 @@ const RANK_6 = 0x0000FF0000000000
 const RANK_7 = 0x00FF000000000000
 const RANK_8 = 0xFF00000000000000
 
-north(bb) = bb << 8
-south(bb) = bb >> 8
-east(bb) = (bb & ~FILE_H) << 1
-west(bb) = (bb & ~FILE_A) >> 1
-ne(bb) = (bb & ~FILE_H) << 9
-nw(bb) = (bb & ~FILE_A) << 7
-se(bb) = (bb & ~FILE_H) >> 7
-sw(bb) = (bb & ~FILE_A) >> 9
+north(b) = b << 8
+south(b) = b >> 8
+east(b) = (b & ~FILE_H) << 1
+west(b) = (b & ~FILE_A) >> 1
+ne(b) = (b & ~FILE_H) << 9
+nw(b) = (b & ~FILE_A) << 7
+se(b) = (b & ~FILE_H) >> 7
+sw(b) = (b & ~FILE_A) >> 9
 
 @inline function castling_to(king::Int, rook::Int)::Tuple{Int, Int}
     # Clear last 3 LSB to get either A1 (0) of A8 (56)
@@ -33,22 +33,22 @@ sw(bb) = (bb & ~FILE_A) >> 9
     end
 end
 
-@inline function pop_lsb!(bb::Ref{UInt64})
-    square = trailing_zeros(bb[])
-    bb[] &= bb[] - UInt64(1)
+@inline function pop_lsb!(b::Ref{BB})
+    square = trailing_zeros(b[])
+    b[] &= b[] - BB(1)
     return square
 end
 
-@inline bit(square) = UInt64(1) << square
+@inline bit(square) = BB(1) << square
 
-function print_bb(bb::UInt64)
+function print_bitboard(b::BB)
     for rank in 7:-1:0
         for file in 0:7
             square_index = 8 * rank + file
-            shifted_bitboard = bb >> square_index
-            square_bit = shifted_bitboard & UInt64(1)
+            shifted_bitboard = b >> square_index
+            square_bit = shifted_bitboard & BB(1)
             
-            if square_bit == UInt64(1)
+            if square_bit == BB(1)
                 print("1 ")
             else
                 print(". ")

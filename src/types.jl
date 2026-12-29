@@ -1,3 +1,5 @@
+const BB = UInt64
+
 # Colors
 # Can find the opposing color with `3 - color`
 const WHITE::Int8 = 1
@@ -47,7 +49,7 @@ end
 const NO_MOVE = Move(NO_SQUARE, NO_SQUARE, flag.QUIET, Int32(0))
 
 struct Position
-    bitboards::SVector{8, UInt64}
+    bitboards::SVector{8, BB}
     side::UInt8
     castling::UInt8
     castle_rook_squares::Tuple{UInt8, UInt8, UInt8, UInt8}

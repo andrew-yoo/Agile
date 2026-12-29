@@ -1,13 +1,13 @@
 # BMI2 instructions forum post https://discourse.julialang.org/t/bit-manipulation-instruction-set/5368/4
-@inline function pext64(x::UInt64, y::UInt64)::UInt64
-    return ccall("llvm.x86.bmi.pext.64", llvmcall, UInt64, (UInt64, UInt64), x, y)
+@inline function pext64(x::BB, y::BB)::BB
+    return ccall("llvm.x86.bmi.pext.64", llvmcall, BB, (BB, BB), x, y)
 end
 
 const ROOK_DIRECTIONS = ((1,0), (-1,0), (0,1), (0,-1))
 const BISHOP_DIRECTIONS = ((1,1), (1,-1), (-1,1), (-1,-1))
 
-function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
-    attacks = zero(UInt64)
+function sliding_attacks(square::Int, occupancy::BB, directions)::BB
+    attacks = zero(BB)
     starting_file = square & 7
     starting_rank = square >> 3
 
@@ -21,7 +21,7 @@ function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
             attacks |= bit(target_square)
 
             # If the square is occupied, then the piece can't move any further
-            if (occupancy & bit(target_square)) ≠ UInt64(0)
+            if (occupancy & bit(target_square)) ≠ BB(0)
                 break
             end
         
@@ -32,8 +32,8 @@ function sliding_attacks(square::Int, occupancy::UInt64, directions)::UInt64
     return attacks
 end
 
-function relevant_mask(square::Int, directions)::UInt64
-    mask = zero(UInt64)
+function relevant_mask(square::Int, directions)::BB
+    mask = zero(BB)
     starting_file = square & 7
     starting_rank = square >> 3
 
@@ -62,7 +62,7 @@ function relevant_mask(square::Int, directions)::UInt64
 end
 
 function build_slider_table(directions)
-    table = UInt64[]
+    table = BB[]
 
     offsets = Vector{Int}(undef, 64)
 
@@ -75,9 +75,9 @@ function build_slider_table(directions)
         number_of_occupancies = Int(1) << count_ones(mask)
 
         # Preallocate results for every occupancy
-        entries = zeros(UInt64, number_of_occupancies)
+        entries = zeros(BB, number_of_occupancies)
 
-        occupancy_subset = zero(UInt64)
+        occupancy_subset = zero(BB)
 
         while true
             compressed_index = Int(pext64(occupancy_subset, mask))
@@ -103,7 +103,7 @@ const BISHOP_MASKS = [relevant_mask(square, BISHOP_DIRECTIONS) for square in 0:6
 const ROOK_TABLE, ROOK_OFFSETS = build_slider_table(ROOK_DIRECTIONS)
 const BISHOP_TABLE, BISHOP_OFFSETS = build_slider_table(BISHOP_DIRECTIONS)
 
-@inline function rook_attacks(square::Int, occupancy::UInt64)
+@inline function rook_attacks(square::Int, occupancy::BB)
     @inbounds begin
         mask = ROOK_MASKS[square + 1]
 
@@ -118,7 +118,7 @@ const BISHOP_TABLE, BISHOP_OFFSETS = build_slider_table(BISHOP_DIRECTIONS)
     end
 end
 
-@inline function bishop_attacks(square::Int, occupancy::UInt64)
+@inline function bishop_attacks(square::Int, occupancy::BB)
     @inbounds begin
         mask = BISHOP_MASKS[square + 1]
 
@@ -133,17 +133,17 @@ end
 end
 
 function build_between()
-    between = zeros(UInt64, 64, 64)
+    between = zeros(BB, 64, 64)
 
     for i in 0:63, j in 0:63
         if i == j
             continue
         end
 
-        if rook_attacks(i, UInt64(0) & bit(j)) ≠ 0
+        if rook_attacks(i, BB(0) & bit(j)) ≠ 0
             between[i+1, j+1] = rook_attacks(i, bit(j)) & rook_attacks(j, bit(i))
 
-        elseif bishop_attacks(i, UInt64(0) & bit(j)) ≠ 0
+        elseif bishop_attacks(i, BB(0) & bit(j)) ≠ 0
             between[i+1, j+1] = bishop_attacks(i, bit(j)) & bishop_attacks(j, bit(i))
         end
     end
@@ -157,7 +157,7 @@ const KNIGHT_DELTAS = ((1,2),(2,1),(2,-1),(1,-2),(-1,-2),(-2,-1),(-2,1),(-1,2))
 const KING_DELTAS = ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1))
 
 function build_leaper(deltas)
-    attacks = zeros(UInt64, 64)
+    attacks = zeros(BB, 64)
 
     for square in 0:63
         starting_file = square & 7
@@ -182,7 +182,7 @@ const KNIGHT_ATTACKS = build_leaper(KNIGHT_DELTAS)
 const KING_ATTACKS   = build_leaper(KING_DELTAS)
 
 function build_pawn_attacks(color)
-    attacks = zeros(UInt64, 64)
+    attacks = zeros(BB, 64)
 
     if color == WHITE
         rank_direction = 1
