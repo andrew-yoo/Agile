@@ -20,7 +20,7 @@ end
 
 function parse_fen(fen::String)::Position
     parts = split(fen)
-    bitboards = zeros(UInt64, 8)
+    bitboards = zeros(BB, 8)
    
     mailbox = zeros(UInt8, 64)
 
@@ -153,7 +153,7 @@ function parse_fen(fen::String)::Position
     fullmove_number = UInt16(parse(Int, parts[6]))
 
     p = Position(
-        SVector{8, UInt64}(bitboards),
+        SVector{8, BB}(bitboards),
         UInt8(side),
         castling,
         castle_rook_squares,
@@ -177,7 +177,7 @@ function parse_fen(fen::String)::Position
     )
 end
 
-function outermost_rook(king::Int, rooks::UInt64, kingside::Bool)
+function outermost_rook(king::Int, rooks::BB, kingside::Bool)
     rank = king & ~7
     
     king_file = king & 7

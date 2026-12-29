@@ -148,7 +148,7 @@ function nnue_rebuild!(accumulator::Accumulator, position::Position, net::NNUE):
             while piece_occupancy ≠ 0
                 square = trailing_zeros(piece_occupancy)
 
-                piece_occupancy &= piece_occupancy - UInt64(1)
+                piece_occupancy &= piece_occupancy - BB(1)
 
                 nnue_update_piece!(accumulator, net, piece, color, square, 1)
             end

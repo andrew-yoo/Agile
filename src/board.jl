@@ -4,7 +4,7 @@ function is_attacked(position::Position, target_square::Int, attacking_color::In
     return is_attacked(position, target_square, attacking_color, occupied)
 end
 
-function is_attacked(position::Position, target_square::Int, attacking_color::Int, occupied::UInt64)::Bool
+function is_attacked(position::Position, target_square::Int, attacking_color::Int, occupied::BB)::Bool
     bitboards = position.bitboards
 
     if attacking_color == WHITE
