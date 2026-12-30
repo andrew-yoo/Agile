@@ -7,7 +7,7 @@ Inspired by StockDory: https://github.com/TheBlackPlague/StockDory/blob/master/b
 using Random
 using Statistics
 
-const ALPHA = 0.05
+const α = 0.05
 const SUMMARY = r"^([0-9]+)\s+nodes\s+([0-9]+)\s+nps$"
 
 struct BenchResult
@@ -16,7 +16,7 @@ struct BenchResult
 end
 
 function parse_result(output::String)
-    matches = filter(!isnothing, (match(SUMMARY, strip(line)) for line in eachline(IOBuffer(output))))
+    matches = filter(!isnothing, [match(SUMMARY, strip(line)) for line in eachline(IOBuffer(output))])
 
     if length(matches) ≠ 1
         error("expected one match for '<nodes> nodes <nps> nps' summary")
@@ -37,7 +37,8 @@ end
 function run_bench(executable::String; timeout::Int=300)
     mktemp() do _, output_io
         command = pipeline(
-            ignorestatus(Cmd([executable, "bench"])),
+            ignorestatus(Cmd([executable])),
+            stdin = IOBuffer("bench\nquit\n"),
             stdout = output_io,
             stderr = output_io
         )
@@ -119,6 +120,7 @@ function random_pair(old::String, new::String, rng::AbstractRNG)::Tuple{Float64,
 end
 
 function main(args::Vector{String})::Int
+    t0 = time_ns()
     old, new, n = args[1], args[2], parse(Int, args[3])
 
     rng = Xoshiro(123456789)
@@ -150,19 +152,22 @@ function main(args::Vector{String})::Int
 
     speed_change = expm1(log_ratio)
 
-    if p < ALPHA
+    if p < α
         significance = "statistically significant"
     else
         significance = "not statistically significant"
     end
 
+    println()
     println("SPEED BENCHMARK RESULTS")
+    println()
+    println("Elapsed time: $(round((time_ns() - t0) / 1e9; digits=2))")
     println()
     println("Old mean: $old_mean")
     println("New mean: $new_mean")
     println("Speed change: $(round(100 * speed_change; digits=2))%")
     println()
-    println("p-value: $p")
+    println("p-value: $(round(p; digits=4))")
     println()
     println("Verdict: new ($new) is $result, and the difference is $significance")
 
