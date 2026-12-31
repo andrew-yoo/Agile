@@ -2,6 +2,10 @@
 Script to measure the change in bench speed between two versions.
 
 Inspired by StockDory: https://github.com/TheBlackPlague/StockDory/blob/master/benchmark/benchmark.py
+
+This uses a sign flip test instead of SD's paired t-test. I ran some trials on synthetic data and the two approaches were similar—so the choice is more philosophical than practical—but I would rather avoid assuming that the log ratio distribution is Gaussian.
+
+TODO: Maybe add a CI later, but is it really necessary? Speedups are speedups.
 =#
 
 using Random
@@ -105,17 +109,17 @@ function paired_sign_flip_test(a::Vector, b::Vector, num_perms::Int, rng::Abstra
     return observed_mean, p
 end
 
-function random_pair(old::String, new::String, rng::AbstractRNG)::Tuple{Float64, Float64}
+function random_pair(old::String, new::String, rng::AbstractRNG)
     if rand(rng, Bool)
-        old_time = run_bench(old).nps
-        new_time = run_bench(new).nps
+        old_bench = run_bench(old)
+        new_bench = run_bench(new)
 
-        return old_time, new_time
+        return old_bench, new_bench
     else
-        new_time = run_bench(new).nps
-        old_time = run_bench(old).nps
+        new_bench = run_bench(new)
+        old_bench = run_bench(old)
 
-        return old_time, new_time
+        return old_bench, new_bench
     end
 end
 
@@ -123,24 +127,45 @@ function main(args::Vector{String})::Int
     t0 = time_ns()
     old, new, n = args[1], args[2], parse(Int, args[3])
 
-    rng = Xoshiro(123456789)
+    seed = try
+        parse(Int, args[4])
+    catch
+        round(Int, time())
+    end
+
+    rng = Xoshiro(seed)
 
     # Warmup
     random_pair(old, new, rng)
 
-    old_times = Vector{Float64}(undef, n)
-    new_times = Vector{Float64}(undef, n)
+    old_nps = Vector{Int}(undef, n)
+    old_nodes = Vector{Int}(undef, n)
+
+    new_nps = Vector{Int}(undef, n)
+    new_nodes = Vector{Int}(undef, n)
 
     # Tests
     for i in 1:n
-        old_times[i], new_times[i] = random_pair(old, new, rng)
+        pair = random_pair(old, new, rng)
+
+        # Old
+        old_nps[i] = pair[1].nps
+        old_nodes[i] = pair[1].nodes
+
+        # New
+        new_nps[i] = pair[2].nps
+        new_nodes[i] = pair[2].nodes
+    end
+
+    if !allequal(old_nodes) || !allequal(new_nodes)
+        error("Different bench node counts detected")
     end
 
     # Stats
-    log_ratio, p = paired_sign_flip_test(old_times, new_times, 2^20, rng)
+    log_ratio, p = paired_sign_flip_test(old_nps, new_nps, 2^20, rng)
 
-    old_mean = mean(old_times)
-    new_mean = mean(new_times)
+    old_mean = mean(old_nps)
+    new_mean = mean(new_nps)
 
     if log_ratio > 0
         result = "faster"
@@ -153,27 +178,32 @@ function main(args::Vector{String})::Int
     speed_change = expm1(log_ratio)
 
     if p < α
-        significance = "statistically significant"
+        verdict = "and the difference is statistically significant"
     else
-        significance = "not statistically significant"
+        verdict = "but the difference is not statistically significant"
     end
 
     println()
     println("SPEED BENCHMARK RESULTS")
     println()
+    println("Seed: $seed")
     println("Elapsed time: $(round((time_ns() - t0) / 1e9; digits=2))")
     println()
+    # Old binary
+    println("Old: $old (bench: $(old_nodes[1]))")
     println("Old mean: $old_mean")
+    println()
+    # New binary
+    println("New: $new (bench: $(new_nodes[1]))")
     println("New mean: $new_mean")
     println("Speed change: $(round(100 * speed_change; digits=2))%")
     println()
     println("p-value: $(round(p; digits=4))")
     println()
-    println("Verdict: new ($new) is $result, and the difference is $significance")
+    println("Verdict: new ($new) is $result, $verdict")
 
     return 0
 end
-
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__)
     exit(main(ARGS))
